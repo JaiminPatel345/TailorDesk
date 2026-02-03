@@ -9,21 +9,12 @@ import '../i18n/config';
 import theme from '../constants/theme';
 
 // Simple icons using Unicode
-const HomeIcon = ({focused}) => (
-    <Text style={[styles.icon, focused && styles.iconFocused]}>🏠</Text>
-);
+import {Ionicons} from '@expo/vector-icons';
 
-const CustomersIcon = ({focused}) => (
-    <Text style={[styles.icon, focused && styles.iconFocused]}>👥</Text>
-);
-
-const EntitiesIcon = ({focused}) => (
-    <Text style={[styles.icon, focused && styles.iconFocused]}>📐</Text>
-);
-
-const AnalyticsIcon = ({focused}) => (
-    <Text style={[styles.icon, focused && styles.iconFocused]}>💰</Text>
-);
+const HomeIcon = ({color, size}) => <Ionicons name="home-outline" size={size} color={color} />;
+const CustomersIcon = ({color, size}) => <Ionicons name="people-outline" size={size} color={color} />;
+const EntitiesIcon = ({color, size}) => <Ionicons name="cut-outline" size={size} color={color} />;
+const AnalyticsIcon = ({color, size}) => <Ionicons name="bar-chart-outline" size={size} color={color} />;
 
 export default function Layout() {
   const {t, i18n} = useTranslation();
@@ -101,28 +92,32 @@ export default function Layout() {
               name="index"
               options={{
                 title: t('home'),
-                tabBarIcon: ({focused}) => <HomeIcon focused={focused}/>,
+                tabBarIcon: ({color, size}) => <HomeIcon color={color}
+                                                         size={size}/>,
               }}
           />
           <Tabs.Screen
               name="customers"
               options={{
                 title: t('customers'),
-                tabBarIcon: ({focused}) => <CustomersIcon focused={focused}/>,
+                tabBarIcon: ({color, size}) => <CustomersIcon color={color}
+                                                              size={size}/>,
               }}
           />
           <Tabs.Screen
               name="entities"
               options={{
                 title: t('entities'),
-                tabBarIcon: ({focused}) => <EntitiesIcon focused={focused}/>,
+                tabBarIcon: ({color, size}) => <EntitiesIcon color={color}
+                                                             size={size}/>,
               }}
           />
           <Tabs.Screen
               name="analytics"
               options={{
                 title: t('analytics'),
-                tabBarIcon: ({focused}) => <AnalyticsIcon focused={focused}/>,
+                tabBarIcon: ({color, size}) => <AnalyticsIcon color={color}
+                                                              size={size}/>,
               }}
           />
           <Tabs.Screen

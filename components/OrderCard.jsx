@@ -120,11 +120,13 @@ export default function OrderCard({order, onPress}) {
             </View>
 
             {order.pending_amount > 0 && (
-                <View style={styles.pendingBadge}>
-                  <Text
-                      style={styles.pendingText}>₹{order.pending_amount?.toFixed(
-                      2)} {t('pendingAmount')}</Text>
-                </View>
+                <Text style={{
+                  color: theme.colors.error,
+                  fontWeight: theme.fontWeight.bold,
+                  fontSize: theme.fontSize.sm,
+                }}>
+                  ₹{order.pending_amount?.toFixed(2)} {t('pendingAmount')}
+                </Text>
             )}
           </View>
         </View>

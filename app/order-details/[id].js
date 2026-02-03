@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   valueWarning: {
     fontSize: theme.fontSize.md,
     fontWeight: theme.fontWeight.bold,
-    color: theme.colors.warning,
+    color: theme.colors.error,
   },
   actionButton: {marginBottom: theme.spacing.sm},
   modalOverlay: {

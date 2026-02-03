@@ -20,6 +20,7 @@ import {isPast, isThisWeek, isToday, isTomorrow} from 'date-fns';
 import {useFocusEffect} from '@react-navigation/native';
 import {useDispatch, useSelector} from 'react-redux';
 import {fetchOrders} from '../store/slices/ordersSlice';
+import {Ionicons} from '@expo/vector-icons';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -237,7 +238,8 @@ export default function HomeScreen() {
 
   const renderEmptyState = () => (
       <View style={styles.emptyState}>
-        <Text style={styles.emptyIcon}>📋</Text>
+        <Ionicons name="clipboard-outline" size={64} color={theme.colors.textLight}
+                       style={{marginBottom: theme.spacing.lg}}/>
         <Text style={styles.emptyTitle}>{t('noOrders')}</Text>
         <Text style={styles.emptyDescription}>{t('createFirstOrder')}</Text>
         <Button
@@ -254,7 +256,8 @@ export default function HomeScreen() {
       <View style={styles.container}>
         <View style={styles.header}>
           <View style={styles.searchContainer}>
-            <Text style={styles.searchIcon}>🔍</Text>
+            <Ionicons name="search-outline" size={20} color={theme.colors.textLight}
+                    style={{marginRight: theme.spacing.sm}}/>
             <TextInput
                 style={styles.searchInput}
                 placeholder={t('searchOrders')}
@@ -264,7 +267,8 @@ export default function HomeScreen() {
             />
             {searchQuery !== '' && (
                 <TouchableOpacity onPress={() => setSearchQuery('')}>
-                  <Text style={styles.clearIcon}>✕</Text>
+                  <Ionicons name="close-circle-outline" size={18} color={theme.colors.textLight}
+                     style={{padding: theme.spacing.sm}}/>
                 </TouchableOpacity>
             )}
           </View>
@@ -274,7 +278,7 @@ export default function HomeScreen() {
                 style={styles.filterButton}
                 onPress={() => setFilterModalVisible(true)}
             >
-              <Text style={styles.filterIcon}>⚙</Text>
+              <Ionicons name="options-outline" size={24} color="#FFFFFF"/>
               {activeFiltersCount > 0 && (
                   <View style={styles.filterBadge}>
                     <Text
@@ -320,7 +324,7 @@ export default function HomeScreen() {
             onPress={() => router.push('/create-order')}
             activeOpacity={0.8}
         >
-          <Text style={styles.fabIcon}>+</Text>
+          <Ionicons name="add" size={32} color="#FFFFFF"/>
         </TouchableOpacity>
 
         {renderFilterModal()}

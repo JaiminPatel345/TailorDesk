@@ -192,14 +192,12 @@ export default function CreateOrderScreen() {
       
       // Format date for database (YYYY-MM-DD)
       let dbDate = null;
-      if (expectedDate) {
+      if (expectedDate && dateObject) {
         const day = String(dateObject.getDate()).padStart(2, '0');
         const month = String(dateObject.getMonth() + 1).padStart(2, '0');
         const year = dateObject.getFullYear();
         dbDate = `${year}-${month}-${day}`;
       }
-
-
 
       const result = await dispatch(createOrder({
         customerId: selectedCustomer.id,
