@@ -144,12 +144,10 @@ export const customerService = {
     return await db.getAllAsync(`
       SELECT 
         c.*,
-        COALESCE(SUM(o.total_price), 0) - COALESCE(SUM(p.amount), 0) as pending_amount,
-        COUNT(DISTINCT o.id) as total_orders
+        ((SELECT COALESCE(SUM(total_price), 0) FROM orders WHERE customer_id = c.id) - 
+         (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE customer_id = c.id)) as pending_amount,
+        (SELECT COUNT(*) FROM orders WHERE customer_id = c.id) as total_orders
       FROM customers c
-      LEFT JOIN orders o ON c.id = o.customer_id
-      LEFT JOIN payments p ON c.id = p.customer_id
-      GROUP BY c.id
       ORDER BY c.name
     `);
   },
@@ -419,14 +417,22 @@ export const measurementService = {
 
 // Payment operations
 export const paymentService = {
-  async addPayment(customerId, amount, note = null, orderId = null) {
+  async addPayment(customerId, amount, note = null, orderId = null, date = null) {
     const db = getDatabase();
 
     // Insert payment
-    const result = await db.runAsync(
-        'INSERT INTO payments (customer_id, order_id, amount, note, payment_type) VALUES (?, ?, ?, ?, ?)',
-        [customerId, orderId, amount, note, 'received']
-    );
+    let result;
+    if (date) {
+      result = await db.runAsync(
+          'INSERT INTO payments (customer_id, order_id, amount, note, payment_type, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [customerId, orderId, amount, note, 'received', date]
+      );
+    } else {
+      result = await db.runAsync(
+          'INSERT INTO payments (customer_id, order_id, amount, note, payment_type) VALUES (?, ?, ?, ?, ?)',
+          [customerId, orderId, amount, note, 'received']
+      );
+    }
 
     const paymentId = result.lastInsertRowId;
 
@@ -532,5 +538,16 @@ export const paymentService = {
     `, [startDate, endDate]);
 
     return result.total_income || 0;
+  },
+
+  async getAnalyticsData(startDate, endDate) {
+    const db = getDatabase();
+    return await db.getAllAsync(`
+        SELECT strftime('%Y-%m-%d', created_at) as date, SUM(amount) as amount
+        FROM payments
+        WHERE created_at BETWEEN ? AND ?
+        GROUP BY date
+        ORDER BY date ASC
+    `, [startDate, endDate]);
   }
 };

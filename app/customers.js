@@ -115,11 +115,12 @@ export default function CustomersScreen() {
                           <Text style={styles.address}>{item.address}</Text>}
                     </View>
                     {item.pending_amount > 0 && (
-                        <View style={styles.pendingBadge}>
-                          <Text
-                              style={styles.pendingText}>₹{item.pending_amount.toFixed(
-                              2)}</Text>
-                        </View>
+                        <Text style={{
+                          color: theme.colors.error,
+                          fontWeight: theme.fontWeight.bold,
+                        }}>
+                          ₹{item.pending_amount.toFixed(2)}
+                        </Text>
                     )}
                   </View>
                   <View style={styles.cardActions}>

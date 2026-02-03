@@ -146,7 +146,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: theme.borderRadius.md,
-    ...theme.shadows.sm,
   },
   text: {
     fontWeight: theme.fontWeight.semibold,

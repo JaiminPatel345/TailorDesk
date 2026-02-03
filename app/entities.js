@@ -14,6 +14,7 @@ import {entityService} from '../services/database';
 import Button from '../components/Button';
 import Input from '../components/Input';
 import theme from '../constants/theme';
+import {Ionicons} from '@expo/vector-icons';
 
 export default function EntitiesScreen() {
   const {t} = useTranslation();
@@ -87,15 +88,22 @@ export default function EntitiesScreen() {
   return (
       <View style={styles.container}>
         <View style={styles.header}>
-          <Button title={t('addEntity')} onPress={() => {
-            resetForm();
-            setModalVisible(true);
-          }}/>
+            <Text style={styles.screenTitle}>{t('templates')}</Text>
+            <TouchableOpacity 
+                style={styles.addButton}
+                onPress={() => {
+                    resetForm();
+                    setModalVisible(true);
+                }}
+            >
+                <Ionicons name="add" size={24} color="#FFF" />
+            </TouchableOpacity>
         </View>
 
         <FlatList
             data={entities}
             keyExtractor={item => item.id.toString()}
+            contentContainerStyle={{padding: theme.spacing.md}}
             renderItem={({item}) => (
                 <View style={styles.card}>
                   <View style={styles.cardHeader}>
@@ -103,24 +111,25 @@ export default function EntitiesScreen() {
                     {item.default_price &&
                         <Text style={styles.price}>₹{item.default_price}</Text>}
                   </View>
-                  <Text style={styles.fieldsCount}>{item.fields?.length ||
-                      0} fields</Text>
+                  <Text style={styles.fieldsCount}>{item.fields?.length || 0} fields</Text>
+                  
                   <View style={styles.cardActions}>
                     <TouchableOpacity onPress={() => {
-                      setEditingEntity(item);
-                      setFormData({
-                        name: item.name,
-                        defaultPrice: item.default_price?.toString() || '',
-                      });
-                      setFields(item.fields.map(f => ({
-                        name: f.field_name,
-                        type: f.field_type,
-                        options: f.field_options || '',
-                      })));
-                      setModalVisible(true);
-                    }}>
-                      <Text style={styles.actionText}>{t('edit')}</Text>
+                        setEditingEntity(item);
+                        setFormData({
+                            name: item.name,
+                            defaultPrice: item.default_price?.toString() || '',
+                        });
+                        setFields(item.fields.map(f => ({
+                            name: f.field_name,
+                            type: f.field_type,
+                            options: f.field_options || '',
+                        })));
+                        setModalVisible(true);
+                    }} style={styles.actionBtn}>
+                        <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
                     </TouchableOpacity>
+                    
                     <TouchableOpacity onPress={() => {
                       Alert.alert(t('delete'), t('confirmDelete'), [
                         {text: t('no')},
@@ -132,70 +141,98 @@ export default function EntitiesScreen() {
                           },
                         },
                       ]);
-                    }}>
-                      <Text style={[styles.actionText, styles.deleteText]}>{t(
-                          'delete')}</Text>
+                    }} style={styles.actionBtn}>
+                        <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
                     </TouchableOpacity>
                   </View>
                 </View>
             )}
         />
 
-        <Modal visible={modalVisible} animationType="slide">
-          <ScrollView style={styles.modal}>
-            <Text style={styles.modalTitle}>{editingEntity
-                ? t('editEntity')
-                : t('addEntity')}</Text>
-            <Input label={t('entityName')} value={formData.name}
-                   onChangeText={text => setFormData(prev => ({
-                     ...prev,
-                     name: text,
-                   }))} required/>
-            <Input label={t('defaultPrice')} value={formData.defaultPrice}
-                   onChangeText={text => setFormData(prev => ({
-                     ...prev,
-                     defaultPrice: text,
-                   }))} keyboardType="numeric"/>
-
-            <Text style={styles.sectionTitle}>{t('fields')}</Text>
-            {fields.map((field, index) => (
-                <View key={index} style={styles.fieldCard}>
-                  <Input label={t('fieldName')} value={field.name}
-                         onChangeText={text => updateField(index,
-                             'name',
-                             text,
-                         )}/>
-                  <View style={styles.typeSelector}>
-                    {['text', 'number', 'dropdown'].map(type => (
-                        <TouchableOpacity key={type} style={[
-                          styles.typeButton,
-                          field.type === type && styles.typeButtonActive,
-                        ]} onPress={() => updateField(index, 'type', type)}>
-                          <Text style={[
-                            styles.typeButtonText,
-                            field.type === type && styles.typeButtonTextActive,
-                          ]}>{t(type)}</Text>
-                        </TouchableOpacity>
-                    ))}
-                  </View>
-                  {field.type === 'dropdown' &&
-                      <Input label={t('dropdownOptions')} value={field.options}
-                             onChangeText={text => updateField(index,
-                                 'options',
-                                 text,
-                             )}/>}
-                  <Button title={t('delete')} variant="error"
-                          onPress={() => removeField(index)} size="sm"/>
+        <Modal visible={modalVisible} animationType="slide" presentationStyle="pageSheet">
+            <View style={styles.modalContainer}>
+                <View style={styles.modalHeader}>
+                    <Text style={styles.modalTitle}>{editingEntity ? t('editTemplate') : t('newTemplate')}</Text>
+                    <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeButton}>
+                        <Ionicons name="close" size={24} color={theme.colors.text} />
+                    </TouchableOpacity>
                 </View>
-            ))}
-            <Button title={t('addField')} variant="outline" onPress={addField}/>
 
-            <View style={styles.modalActions}>
-              <Button title={t('cancel')} onPress={() => setModalVisible(false)}
-                      variant="outline"/>
-              <Button title={t('save')} onPress={handleSave}/>
+                <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalScrollContent}>
+                    <Input 
+                        label={t('templateName')} 
+                        value={formData.name}
+                        onChangeText={text => setFormData(prev => ({...prev, name: text}))}
+                        required
+                    />
+                    <Input 
+                        label={t('defaultPriceOptional')} 
+                        value={formData.defaultPrice}
+                        onChangeText={text => setFormData(prev => ({...prev, defaultPrice: text}))}
+                        keyboardType="numeric"
+                    />
+
+                    <View style={styles.divider} />
+
+                    <View style={styles.fieldsSectionHeader}>
+                        <Text style={styles.sectionTitle}>{t('fields')}</Text>
+                        <TouchableOpacity onPress={addField} style={styles.addFieldButton}>
+                            <Ionicons name="add-circle" size={24} color={theme.colors.primary} />
+                            <Text style={styles.addFieldText}>{t('addField')}</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    {fields.map((field, index) => (
+                        <View key={index} style={styles.fieldRow}>
+                            <View style={styles.fieldHeader}>
+                                <Input 
+                                    placeholder={t('fieldName')} 
+                                    value={field.name}
+                                    onChangeText={text => updateField(index, 'name', text)}
+                                    style={{flex: 1, marginBottom: 0}}
+                                    inputStyle={{backgroundColor: '#FFF'}}
+                                />
+                                <TouchableOpacity onPress={() => removeField(index)} style={styles.deleteFieldBtn}>
+                                    <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
+                                </TouchableOpacity>
+                            </View>
+                            
+                            <View style={styles.typeSelector}>
+                                {['text', 'number', 'dropdown'].map(type => (
+                                    <TouchableOpacity 
+                                        key={type} 
+                                        style={[
+                                            styles.typeChip,
+                                            field.type === type && styles.typeChipActive,
+                                        ]} 
+                                        onPress={() => updateField(index, 'type', type)}
+                                    >
+                                        <Text style={[
+                                            styles.typeChipText,
+                                            field.type === type && styles.typeChipTextActive,
+                                        ]}>{t(type)}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+
+                            {field.type === 'dropdown' && (
+                                <Input 
+                                    placeholder={t('optionsCommaSeparated')} 
+                                    value={field.options}
+                                    onChangeText={text => updateField(index, 'options', text)}
+                                    style={{marginTop: theme.spacing.sm}}
+                                />
+                            )}
+                        </View>
+                    ))}
+                    
+                    <View style={{height: 40}} /> 
+                </ScrollView>
+
+                <View style={styles.modalFooter}>
+                    <Button title={t('saveTemplate')} onPress={handleSave} size="lg" />
+                </View>
             </View>
-          </ScrollView>
         </Modal>
       </View>
   );
@@ -203,82 +240,152 @@ export default function EntitiesScreen() {
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: theme.colors.background},
-  header: {padding: theme.spacing.md, backgroundColor: theme.colors.surface},
+  header: {
+      padding: theme.spacing.md, 
+      backgroundColor: theme.colors.surface,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      ...theme.shadows.sm,
+      zIndex: 1,
+  },
+  screenTitle: {
+      fontSize: theme.fontSize.xl,
+      fontWeight: theme.fontWeight.bold,
+      color: theme.colors.text,
+  },
+  addButton: {
+      backgroundColor: theme.colors.primary,
+      padding: theme.spacing.sm,
+      borderRadius: theme.borderRadius.full,
+  },
   card: {
     backgroundColor: theme.colors.surface,
-    margin: theme.spacing.md,
-    padding: theme.spacing.md,
-    borderRadius: theme.borderRadius.lg, ...theme.shadows.md,
+    padding: theme.spacing.lg,
+    borderRadius: theme.borderRadius.lg,
+    marginBottom: theme.spacing.md, 
+    ...theme.shadows.sm,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: theme.spacing.sm,
+    marginBottom: theme.spacing.xs,
   },
-  name: {fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold},
+  name: {fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold, color: theme.colors.text},
   price: {
     fontSize: theme.fontSize.lg,
     color: theme.colors.primary,
     fontWeight: theme.fontWeight.bold,
   },
-  fieldsCount: {fontSize: theme.fontSize.sm, color: theme.colors.textSecondary},
+  fieldsCount: {fontSize: theme.fontSize.sm, color: theme.colors.textSecondary, marginBottom: theme.spacing.md},
   cardActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
     gap: theme.spacing.md,
-    marginTop: theme.spacing.md,
-    paddingTop: theme.spacing.md,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
+    paddingTop: theme.spacing.md,
   },
-  actionText: {
-    color: theme.colors.primary,
-    fontWeight: theme.fontWeight.semibold,
+  actionBtn: {
+      padding: theme.spacing.xs,
   },
-  deleteText: {color: theme.colors.error},
-  modal: {
-    flex: 1,
-    padding: theme.spacing.lg,
-    backgroundColor: theme.colors.background,
+  
+  // Modal Styles
+  modalContainer: {
+      flex: 1,
+      backgroundColor: theme.colors.surfaceLight,
+  },
+  modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: theme.spacing.lg,
+      backgroundColor: theme.colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
   },
   modalTitle: {
-    fontSize: theme.fontSize.xxl,
-    fontWeight: theme.fontWeight.bold,
-    marginBottom: theme.spacing.lg,
+      fontSize: theme.fontSize.xl,
+      fontWeight: theme.fontWeight.bold,
+  },
+  modalContent: {
+      flex: 1,
+  },
+  modalScrollContent: {
+      padding: theme.spacing.lg,
+      paddingBottom: 100,
+  },
+  modalFooter: {
+      padding: theme.spacing.lg,
+      backgroundColor: theme.colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border,
+  },
+  divider: {
+      height: 1,
+      backgroundColor: theme.colors.border,
+      marginVertical: theme.spacing.lg,
+  },
+  fieldsSectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: theme.spacing.md,
   },
   sectionTitle: {
-    fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.bold,
-    marginVertical: theme.spacing.md,
+      fontSize: theme.fontSize.lg,
+      fontWeight: theme.fontWeight.bold,
+      color: theme.colors.text,
   },
-  fieldCard: {
-    backgroundColor: theme.colors.surfaceLight,
-    padding: theme.spacing.md,
-    borderRadius: theme.borderRadius.md,
-    marginBottom: theme.spacing.md,
+  addFieldButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+  },
+  addFieldText: {
+      color: theme.colors.primary,
+      fontWeight: theme.fontWeight.semibold,
+  },
+  fieldRow: {
+      backgroundColor: theme.colors.surface,
+      padding: theme.spacing.md,
+      borderRadius: theme.borderRadius.md,
+      marginBottom: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+  },
+  fieldHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+      marginBottom: theme.spacing.sm,
+  },
+  deleteFieldBtn: {
+      padding: theme.spacing.sm,
   },
   typeSelector: {
-    flexDirection: 'row',
-    gap: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
+      flexWrap: 'wrap',
   },
-  typeButton: {
-    flex: 1,
-    padding: theme.spacing.sm,
-    borderRadius: theme.borderRadius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
+  typeChip: {
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+      borderRadius: theme.borderRadius.full,
+      backgroundColor: theme.colors.background,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
   },
-  typeButtonActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
+  typeChipActive: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
   },
-  typeButtonText: {color: theme.colors.text},
-  typeButtonTextActive: {color: '#FFF'},
-  modalActions: {
-    flexDirection: 'row',
-    gap: theme.spacing.md,
-    marginVertical: theme.spacing.xl,
+  typeChipText: {
+      fontSize: theme.fontSize.sm,
+      color: theme.colors.textSecondary,
+  },
+  typeChipTextActive: {
+      color: '#FFF',
+      fontWeight: theme.fontWeight.bold,
   },
 });

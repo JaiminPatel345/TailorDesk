@@ -31,27 +31,40 @@ export default function OrderDetailsScreen() {
   };
 
   const handleStatusUpdate = async (newStatus) => {
-    Alert.alert(
-        t('update'),
-        `${t('status')}: ${t(newStatus)}?`,
-        [
-          {text: t('cancel')},
-          {
-            text: t('yes'),
-            onPress: async () => {
-              try {
-                await dispatch(updateOrderStatus({
-                  id: order.id,
-                  status: newStatus,
-                })).unwrap();
-                loadOrder(); // Refresh local data
-              } catch (error) {
-                Alert.alert(t('error'), error.message);
-              }
-            },
-          },
-        ],
-    );
+    try {
+      await dispatch(updateOrderStatus({
+        id: order.id,
+        status: newStatus,
+      })).unwrap();
+      loadOrder(); // Refresh local data
+    } catch (error) {
+      Alert.alert(t('error'), error.message);
+    }
+  };
+
+  const handleFullPayment = async () => {
+    const pending = order.total_price - (order.paid_amount || 0);
+    if (pending <= 0) return;
+
+    try {
+      await paymentService.addPayment(order.customer_id,
+          pending,
+          'Full Payment',
+          order.id,
+      );
+      
+      // Auto-mark as delivered if not already
+      if (order.status !== 'delivered') {
+         await dispatch(updateOrderStatus({
+            id: order.id,
+            status: 'delivered',
+         })).unwrap();
+      }
+
+      loadOrder();
+    } catch (error) {
+      Alert.alert(t('error'), error.message);
+    }
   };
 
   const handlePayment = async () => {
@@ -165,8 +178,7 @@ export default function OrderDetailsScreen() {
               <Button
                   title={t('markCompleted')}
                   onPress={() => handleStatusUpdate('completed')}
-                  variant="success"
-                  style={styles.actionButton}
+                  style={[styles.actionButton, {backgroundColor: theme.colors.statusCompleted}]}
               />
           )}
 
@@ -174,18 +186,25 @@ export default function OrderDetailsScreen() {
               <Button
                   title={t('markDelivered')}
                   onPress={() => handleStatusUpdate('delivered')}
-                  variant="success"
-                  style={styles.actionButton}
+                  style={[styles.actionButton, {backgroundColor: theme.colors.statusDelivered}]}
               />
           )}
 
           {pendingAmount > 0 && (
-              <Button
-                  title={t('recordPayment')}
-                  onPress={() => setPaymentModalVisible(true)}
-                  variant="warning"
-                  style={styles.actionButton}
-              />
+              <>
+                <Button
+                    title={t('recordPayment')}
+                    onPress={() => setPaymentModalVisible(true)}
+                    variant="warning"
+                    style={styles.actionButton}
+                />
+                <Button
+                    title={`${t('fullPayment')} (₹${pendingAmount.toFixed(2)})`}
+                    onPress={handleFullPayment}
+                    variant="primary"
+                    style={styles.actionButton}
+                />
+              </>
           )}
         </View>
 

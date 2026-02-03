@@ -48,15 +48,6 @@ export default function Layout() {
 
   return (
       <Provider store={store}>
-        <TouchableOpacity
-            style={styles.langButton}
-            onPress={toggleLanguage}
-        >
-          <Text style={styles.langButtonText}>
-            {i18n.language === 'en' ? 'ગુજરાતી' : 'English'}
-          </Text>
-        </TouchableOpacity>
-
         <Tabs
             screenOptions={{
               tabBarActiveTintColor: theme.colors.primary,
@@ -91,33 +82,33 @@ export default function Layout() {
           <Tabs.Screen
               name="index"
               options={{
+                headerShown: false,
                 title: t('home'),
-                tabBarIcon: ({color, size}) => <HomeIcon color={color}
-                                                         size={size}/>,
+                tabBarIcon: ({color, size}) => <HomeIcon color={color} size={size}/>,
               }}
           />
           <Tabs.Screen
               name="customers"
               options={{
+                headerShown: false,
                 title: t('customers'),
-                tabBarIcon: ({color, size}) => <CustomersIcon color={color}
-                                                              size={size}/>,
+                tabBarIcon: ({color, size}) => <CustomersIcon color={color} size={size}/>,
               }}
           />
           <Tabs.Screen
               name="entities"
               options={{
+                headerShown: false,
                 title: t('entities'),
-                tabBarIcon: ({color, size}) => <EntitiesIcon color={color}
-                                                             size={size}/>,
+                tabBarIcon: ({color, size}) => <EntitiesIcon color={color} size={size}/>,
               }}
           />
           <Tabs.Screen
               name="analytics"
               options={{
+                headerShown: false,
                 title: t('analytics'),
-                tabBarIcon: ({color, size}) => <AnalyticsIcon color={color}
-                                                              size={size}/>,
+                tabBarIcon: ({color, size}) => <AnalyticsIcon color={color} size={size}/>,
               }}
           />
           <Tabs.Screen
