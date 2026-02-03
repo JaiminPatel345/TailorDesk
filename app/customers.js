@@ -10,8 +10,9 @@ import {
   View,
 } from 'react-native';
 import {useTranslation} from 'react-i18next';
-import {customerService} from '../services/database';
+import {customerService, paymentService} from '../services/database';
 import Button from '../components/Button';
+import {Ionicons} from '@expo/vector-icons';
 import Input from '../components/Input';
 import theme from '../constants/theme';
 
@@ -22,6 +23,9 @@ export default function CustomersScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [formData, setFormData] = useState({name: '', mobile: '', address: ''});
+  const [paymentModalVisible, setPaymentModalVisible] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [paymentAmount, setPaymentAmount] = useState('');
 
   useEffect(() => {
     loadCustomers();
@@ -78,6 +82,45 @@ export default function CustomersScreen() {
     );
   };
 
+  const handleRecordPayment = async () => {
+    const amount = parseFloat(paymentAmount);
+    if (!amount || amount <= 0) {
+      Alert.alert(t('error'), t('enterValidAmount'));
+      return;
+    }
+
+    try {
+      await paymentService.addPayment(
+          selectedCustomer.id,
+          amount,
+          'Payment from customer list',
+          null // null orderId means distribute across pending orders
+      );
+      setPaymentModalVisible(false);
+      setPaymentAmount('');
+      setSelectedCustomer(null);
+      loadCustomers();
+    } catch (error) {
+      Alert.alert(t('error'), error.message);
+    }
+  };
+
+  const handleClearBalance = async (customer) => {
+    if (customer.pending_amount <= 0) return;
+
+    try {
+      await paymentService.addPayment(
+          customer.id,
+          customer.pending_amount,
+          'Balance cleared',
+          null
+      );
+      loadCustomers();
+    } catch (error) {
+      Alert.alert(t('error'), error.message);
+    }
+  };
+
   const filteredCustomers = customers.filter(c =>
       c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.mobile.includes(searchQuery),
@@ -124,6 +167,17 @@ export default function CustomersScreen() {
                     )}
                   </View>
                   <View style={styles.cardActions}>
+                    {item.pending_amount > 0 && (
+                        <TouchableOpacity 
+                            onPress={() => {
+                              setSelectedCustomer(item);
+                              setPaymentModalVisible(true);
+                            }}
+                            style={styles.actionBtn}
+                        >
+                          <Ionicons name="cash-outline" size={20} color={theme.colors.success} />
+                        </TouchableOpacity>
+                    )}
                     <TouchableOpacity onPress={() => {
                       setEditingCustomer(item);
                       setFormData({
@@ -132,12 +186,11 @@ export default function CustomersScreen() {
                         address: item.address || '',
                       });
                       setModalVisible(true);
-                    }}>
-                      <Text style={styles.actionText}>{t('edit')}</Text>
+                    }} style={styles.actionBtn}>
+                      <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => handleDelete(item)}>
-                      <Text style={[styles.actionText, styles.deleteText]}>{t(
-                          'delete')}</Text>
+                    <TouchableOpacity onPress={() => handleDelete(item)} style={styles.actionBtn}>
+                      <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -181,6 +234,80 @@ export default function CustomersScreen() {
               <Button title={t('cancel')} onPress={() => setModalVisible(false)}
                       variant="outline"/>
               <Button title={t('save')} onPress={handleSave}/>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Payment Modal */}
+        <Modal visible={paymentModalVisible} animationType="slide" transparent>
+          <View style={styles.modalOverlay}>
+            <View style={styles.paymentModal}>
+              <Text style={styles.modalTitle}>{t('recordPayment')}</Text>
+              {selectedCustomer && (
+                  <>
+                    <Text style={styles.customerInfo}>
+                      {selectedCustomer.name} - {selectedCustomer.mobile}
+                    </Text>
+                    <Text style={styles.pendingInfo}>
+                      {t('pendingAmount')}: ₹{selectedCustomer.pending_amount.toFixed(2)}
+                    </Text>
+                  </>
+              )}
+              <Input
+                  label={t('amount')}
+                  value={paymentAmount}
+                  onChangeText={setPaymentAmount}
+                  keyboardType="numeric"
+                  placeholder="0.00"
+              />
+              
+              {selectedCustomer && (
+                <View style={styles.calcRow}>
+                  <Text style={styles.calcTextRed}>
+                    ₹{selectedCustomer.pending_amount.toFixed(2)}
+                  </Text>
+                  <Text style={styles.calcText}> - </Text>
+                  <Text style={styles.calcText}>
+                    ₹{(parseFloat(paymentAmount) || 0).toFixed(2)}
+                  </Text>
+                  <Text style={styles.calcText}> = </Text>
+                  <Text style={[
+                    styles.calcText,
+                    {
+                      color: (selectedCustomer.pending_amount - (parseFloat(paymentAmount) || 0)) <= 0.01 
+                        ? theme.colors.success 
+                        : theme.colors.error,
+                      fontWeight: 'bold'
+                    }
+                  ]}>
+                    ₹{(selectedCustomer.pending_amount - (parseFloat(paymentAmount) || 0)).toFixed(2)}
+                  </Text>
+                </View>
+              )}
+              <View style={styles.modalActions}>
+                <Button 
+                    title={t('cancel')} 
+                    variant="outline"
+                    onPress={() => {
+                      setPaymentModalVisible(false);
+                      setPaymentAmount('');
+                      setSelectedCustomer(null);
+                    }}
+                />
+                {selectedCustomer && selectedCustomer.pending_amount > 0 && (
+                    <Button 
+                        title={t('clearBalance')}
+                        variant="warning"
+                        onPress={() => {
+                          handleClearBalance(selectedCustomer);
+                          setPaymentModalVisible(false);
+                          setPaymentAmount('');
+                          setSelectedCustomer(null);
+                        }}
+                    />
+                )}
+                <Button title={t('save')} onPress={handleRecordPayment}/>
+              </View>
             </View>
           </View>
         </Modal>
@@ -243,6 +370,9 @@ const styles = StyleSheet.create({
     fontWeight: theme.fontWeight.semibold,
   },
   deleteText: {color: theme.colors.error},
+  actionBtn: {
+    padding: theme.spacing.xs,
+  },
   modal: {
     flex: 1,
     padding: theme.spacing.lg,
@@ -257,5 +387,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: theme.spacing.md,
     marginTop: theme.spacing.lg,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  paymentModal: {
+    backgroundColor: theme.colors.surface,
+    width: '90%',
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing.lg,
+  },
+  customerInfo: {
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fontWeight.semibold,
+    marginBottom: theme.spacing.sm,
+    color: theme.colors.text,
+  },
+  pendingInfo: {
+    fontSize: theme.fontSize.md,
+    color: theme.colors.error,
+    fontWeight: theme.fontWeight.bold,
+    marginBottom: theme.spacing.md,
+  },
+  calcRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: theme.spacing.md,
+    backgroundColor: theme.colors.surfaceLight,
+    padding: theme.spacing.sm,
+    borderRadius: theme.borderRadius.sm,
+  },
+  calcText: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.text,
+  },
+  calcTextRed: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.error,
+    fontWeight: theme.fontWeight.bold,
   },
 });
