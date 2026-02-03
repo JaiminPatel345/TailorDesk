@@ -16,11 +16,11 @@ const CustomersIcon = ({focused}) => (
 );
 
 const EntitiesIcon = ({focused}) => (
-    <Text style={[styles.icon, focused && styles.iconFocused]}>📋</Text>
+    <Text style={[styles.icon, focused && styles.iconFocused]}>📐</Text>
 );
 
 const AnalyticsIcon = ({focused}) => (
-    <Text style={[styles.icon, focused && styles.iconFocused]}>📊</Text>
+    <Text style={[styles.icon, focused && styles.iconFocused]}>💰</Text>
 );
 
 export default function Layout() {

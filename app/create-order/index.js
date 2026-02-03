@@ -362,17 +362,27 @@ export default function CreateOrderScreen() {
                 'enterMeasurements') : t('selectEntity')}</Text>
 
             {!selectedEntity ? (
-                entities.map(entity => (
-                    <TouchableOpacity
-                        key={entity.id}
-                        style={styles.entityCard}
-                        onPress={() => selectEntityForItem(entity)}
-                    >
-                      <Text style={styles.entityName}>{entity.name}</Text>
-                      {entity.default_price && <Text
-                          style={styles.entityPrice}>₹{entity.default_price}</Text>}
-                    </TouchableOpacity>
-                ))
+                <>
+                  {entities.map(entity => (
+                      <TouchableOpacity
+                          key={entity.id}
+                          style={styles.entityCard}
+                          onPress={() => selectEntityForItem(entity)}
+                      >
+                        <Text style={styles.entityName}>{entity.name}</Text>
+                        {entity.default_price && <Text
+                            style={styles.entityPrice}>₹{entity.default_price}</Text>}
+                      </TouchableOpacity>
+                  ))}
+                  
+                  <View style={styles.modalActions}>
+                    <Button 
+                      title={t('close')} 
+                      variant="outline"
+                      onPress={() => setShowEntityModal(false)}
+                    />
+                  </View>
+                </>
             ) : (
                 <View>
                   <View style={styles.priceSection}>

@@ -1,39 +1,87 @@
-import * as Notifications from 'expo-notifications';
-import * as Device from 'expo-device';
+import { Platform } from 'react-native';
 
-// Configure notification handler
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
+// Lazy load notifications to avoid import errors in Expo Go
+let Notifications = null;
+let Device = null;
+
+const initNotifications = async () => {
+  if (Notifications && Device) return true;
+  
+  try {
+    const notificationsModule = await import('expo-notifications');
+    const deviceModule = await import('expo-device');
+    Notifications = notificationsModule;
+    Device = deviceModule;
+    
+    // Configure notification handler
+    if (Notifications && Device.isDevice) {
+      Notifications.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowAlert: true,
+          shouldPlaySound: true,
+          shouldSetBadge: true,
+        }),
+      });
+    }
+    return true;
+  } catch (error) {
+    console.log('Notifications not available in this environment');
+    return false;
+  }
+};
+
+// Check if notifications are available
+const isNotificationsAvailable = async () => {
+  try {
+    await initNotifications();
+    return Notifications && Device && Device.isDevice;
+  } catch (error) {
+    console.warn('Notifications not available:', error);
+    return false;
+  }
+};
 
 export const notificationService = {
   async requestPermissions() {
+    const available = await isNotificationsAvailable();
+    if (!available) {
+      console.log('Notifications not available in this environment');
+      return false;
+    }
+
     if (!Device.isDevice) {
       console.log('Notifications only work on physical devices');
       return false;
     }
 
-    const {status: existingStatus} = await Notifications.getPermissionsAsync();
-    let finalStatus = existingStatus;
+    try {
+      const {status: existingStatus} = await Notifications.getPermissionsAsync();
+      let finalStatus = existingStatus;
 
-    if (existingStatus !== 'granted') {
-      const {status} = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
-    }
+      if (existingStatus !== 'granted') {
+        const {status} = await Notifications.requestPermissionsAsync();
+        finalStatus = status;
+      }
 
-    if (finalStatus !== 'granted') {
-      console.log('Failed to get push notification permissions');
+      if (finalStatus !== 'granted') {
+        console.log('Failed to get push notification permissions');
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      console.warn('Error requesting notification permissions:', error);
       return false;
     }
-
-    return true;
   },
 
   async scheduleOrderReminder(orderId, customerName, expectedDate, items) {
+    const available = await isNotificationsAvailable();
+    if (!available) {
+      console.log('Notifications not available - skipping reminder');
+      return null;
+    }
+
     const hasPermission = await this.requestPermissions();
     if (!hasPermission) return null;
 
@@ -65,6 +113,12 @@ export const notificationService = {
   },
 
   async scheduleDayOfReminder(orderId, customerName, expectedDate, items) {
+    const available = await isNotificationsAvailable();
+    if (!available) {
+      console.log('Notifications not available - skipping reminder');
+      return null;
+    }
+
     const hasPermission = await this.requestPermissions();
     if (!hasPermission) return null;
 
@@ -95,16 +149,37 @@ export const notificationService = {
   },
 
   async cancelNotification(notificationId) {
-    if (notificationId) {
+    const available = await isNotificationsAvailable();
+    if (!available || !notificationId) return;
+    
+    try {
       await Notifications.cancelScheduledNotificationAsync(notificationId);
+    } catch (error) {
+      console.warn('Error cancelling notification:', error);
     }
   },
 
   async cancelAllNotifications() {
-    await Notifications.cancelAllScheduledNotificationsAsync();
+    const available = await isNotificationsAvailable();
+    if (!available) return;
+    
+    try {
+      await Notifications.cancelAllScheduledNotificationsAsync();
+    } catch (error) {
+      console.warn('Error cancelling all notifications:', error);
+    }
   },
 
   async getScheduledNotifications() {
-    return await Notifications.getAllScheduledNotificationsAsync();
+    const available = await isNotificationsAvailable();
+    if (!available) return [];
+    
+    try {
+      return await Notifications.getAllScheduledNotificationsAsync();
+    } catch (error) {
+      console.warn('Error getting scheduled notifications:', error);
+      return [];
+    }
   },
 };
+
