@@ -65,7 +65,7 @@ export default function OrderCard({order, onPress}) {
   const formatDate = (dateString) => {
     if (!dateString) return '-';
     const date = new Date(dateString);
-    return format(date, 'dd MMM yyyy');
+    return format(date, 'dd-MM-yyyy');
   };
 
   const getItemsText = () => {

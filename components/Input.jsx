@@ -45,6 +45,7 @@ export default function Input({
               numberOfLines={numberOfLines}
               keyboardType={keyboardType}
               editable={editable}
+              pointerEvents={editable ? 'auto' : 'none'}
           />
         </View>
 

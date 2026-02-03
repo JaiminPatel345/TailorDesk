@@ -37,7 +37,8 @@
           "icon": "./assets/notification-icon.png",
           "color": "#D97706"
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ]
   }
 }

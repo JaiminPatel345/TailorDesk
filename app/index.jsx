@@ -17,11 +17,18 @@ import OrderCard from '../components/OrderCard';
 import Button from '../components/Button';
 import theme from '../constants/theme';
 import {isPast, isThisWeek, isToday, isTomorrow} from 'date-fns';
+import {useFocusEffect} from '@react-navigation/native';
+import {useDispatch, useSelector} from 'react-redux';
+import {fetchOrders} from '../store/slices/ordersSlice';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const dispatch = useDispatch();
   const {t} = useTranslation();
-  const [orders, setOrders] = useState([]);
+  
+  // Redux State
+  const {items: orders, status} = useSelector(state => state.orders);
+  
   const [filteredOrders, setFilteredOrders] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterModalVisible, setFilterModalVisible] = useState(false);
@@ -31,25 +38,23 @@ export default function HomeScreen() {
     dateFilter: 'all',
   });
 
-  const loadOrders = useCallback(async () => {
-    try {
-      const allOrders = await orderService.getAll();
-      setOrders(allOrders);
-      applyFilters(allOrders, searchQuery, filters);
-    } catch (error) {
-      console.error('Error loading orders:', error);
-    }
-  }, [searchQuery, filters]);
-
   useEffect(() => {
-    loadOrders();
-  }, []);
+    if (status === 'idle') {
+      dispatch(fetchOrders());
+    }
+  }, [status, dispatch]);
+  
+  useFocusEffect(
+    useCallback(() => {
+      dispatch(fetchOrders());
+    }, [dispatch])
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await loadOrders();
+    await dispatch(fetchOrders()).unwrap();
     setRefreshing(false);
-  }, [loadOrders]);
+  }, [dispatch]);
 
   const applyFilters = (ordersList, query, currentFilters) => {
     let filtered = [...ordersList];
@@ -329,6 +334,10 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    display: 'flex',
+    gap: theme.spacing.sm,
     backgroundColor: theme.colors.surface,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.md,
@@ -336,12 +345,13 @@ const styles = StyleSheet.create({
     borderBottomColor: theme.colors.border,
   },
   searchContainer: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: theme.colors.background,
     borderRadius: theme.borderRadius.md,
     paddingHorizontal: theme.spacing.md,
-    marginBottom: theme.spacing.sm,
+    height: 48,
   },
   searchIcon: {
     fontSize: 20,
@@ -363,13 +373,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   filterButton: {
-    flexDirection: 'row',
+    width: 48,
+    height: 48,
+    justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: theme.colors.primary,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
     borderRadius: theme.borderRadius.md,
-    marginRight: theme.spacing.sm,
   },
   filterIcon: {
     fontSize: 20,

@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {
   Alert,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import {useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
 import {
@@ -21,9 +23,12 @@ import {notificationService} from '../../services/notification';
 import Button from '../../components/Button';
 import Input from '../../components/Input';
 import theme from '../../constants/theme';
+import {useDispatch} from 'react-redux';
+import {createOrder} from '../../store/slices/ordersSlice';
 
 export default function CreateOrderScreen() {
   const router = useRouter();
+  const dispatch = useDispatch();
   const {t} = useTranslation();
 
   // Customer selection
@@ -39,6 +44,8 @@ export default function CreateOrderScreen() {
 
   // Order details
   const [expectedDate, setExpectedDate] = useState('');
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [dateObject, setDateObject] = useState(new Date());
   const [orderItems, setOrderItems] = useState([]);
 
   // Entity selection
@@ -182,33 +189,38 @@ export default function CreateOrderScreen() {
 
     try {
       const totalPrice = calculateTotal();
-      const orderId = await orderService.create(
-          selectedCustomer.id,
-          totalPrice,
-          expectedDate || null,
-      );
-
-      for (const item of orderItems) {
-        await orderService.addItem(
-            orderId,
-            item.entityId,
-            item.entityName,
-            item.price,
-            item.measurements,
-        );
+      
+      // Format date for database (YYYY-MM-DD)
+      let dbDate = null;
+      if (expectedDate) {
+        const day = String(dateObject.getDate()).padStart(2, '0');
+        const month = String(dateObject.getMonth() + 1).padStart(2, '0');
+        const year = dateObject.getFullYear();
+        dbDate = `${year}-${month}-${day}`;
       }
+
+
+
+      const result = await dispatch(createOrder({
+        customerId: selectedCustomer.id,
+        totalPrice,
+        expectedDate: dbDate,
+        items: orderItems,
+      })).unwrap();
+      
+      const orderId = result.id;
 
       // Schedule notifications
       if (expectedDate) {
         const itemNames = orderItems.map(i => i.entityName).join(', ');
         await notificationService.scheduleOrderReminder(orderId,
             selectedCustomer.name,
-            expectedDate,
+            dateObject, // Use actual Date object
             itemNames,
         );
         await notificationService.scheduleDayOfReminder(orderId,
             selectedCustomer.name,
-            expectedDate,
+            dateObject, // Use actual Date object
             itemNames,
         );
       }
@@ -272,12 +284,39 @@ export default function CreateOrderScreen() {
         </View>
 
         <View style={styles.section}>
-          <Input
-              label={t('expectedDate')}
-              value={expectedDate}
-              onChangeText={setExpectedDate}
-              placeholder="YYYY-MM-DD"
-          />
+          <TouchableOpacity onPress={() => setShowDatePicker(true)}>
+            <View pointerEvents="none">
+              <Input
+                  label={t('expectedDate')}
+                  value={expectedDate}
+                  placeholder="DD-MM-YYYY"
+                  editable={false}
+              />
+            </View>
+          </TouchableOpacity>
+          {showDatePicker && (
+              <DateTimePicker
+                  value={dateObject}
+                  mode="date"
+                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                  onChange={(event, selectedDate) => {
+                    if (event.type === 'set') {
+                      const currentDate = selectedDate || dateObject;
+                      setShowDatePicker(Platform.OS === 'ios');
+                      setDateObject(currentDate);
+
+                      // Format DD-MM-YYYY
+                      const day = String(currentDate.getDate()).padStart(2, '0');
+                      const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+                      const year = currentDate.getFullYear();
+                      setExpectedDate(`${day}-${month}-${year}`);
+                    } else {
+                      setShowDatePicker(false);
+                    }
+                  }}
+                  minimumDate={new Date()}
+              />
+          )}
         </View>
 
         <View style={styles.section}>

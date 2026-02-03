@@ -2,6 +2,8 @@ import {Tabs} from 'expo-router';
 import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {useEffect, useState} from 'react';
+import {Provider} from 'react-redux';
+import {store} from '../store/store';
 import {initDatabase} from '../services/database';
 import '../i18n/config';
 import theme from '../constants/theme';
@@ -54,7 +56,7 @@ export default function Layout() {
   }
 
   return (
-      <>
+      <Provider store={store}>
         <TouchableOpacity
             style={styles.langButton}
             onPress={toggleLanguage}
@@ -123,8 +125,22 @@ export default function Layout() {
                 tabBarIcon: ({focused}) => <AnalyticsIcon focused={focused}/>,
               }}
           />
+          <Tabs.Screen
+              name="create-order/index"
+              options={{
+                href: null,
+                title: t('createOrder'),
+              }}
+          />
+          <Tabs.Screen
+              name="order-details/[id]"
+              options={{
+                href: null,
+                title: t('orderDetails'),
+              }}
+          />
         </Tabs>
-      </>
+      </Provider>
   );
 }
 

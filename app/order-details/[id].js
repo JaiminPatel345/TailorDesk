@@ -8,7 +8,11 @@ import Input from '../../components/Input';
 import theme from '../../constants/theme';
 import {format} from 'date-fns';
 
+import {useDispatch} from 'react-redux';
+import {updateOrderStatus} from '../../store/slices/ordersSlice';
+
 export default function OrderDetailsScreen() {
+  const dispatch = useDispatch();
   const router = useRouter();
   const {id} = useLocalSearchParams();
   const {t} = useTranslation();
@@ -35,8 +39,15 @@ export default function OrderDetailsScreen() {
           {
             text: t('yes'),
             onPress: async () => {
-              await orderService.updateStatus(order.id, newStatus);
-              loadOrder();
+              try {
+                await dispatch(updateOrderStatus({
+                  id: order.id,
+                  status: newStatus,
+                })).unwrap();
+                loadOrder(); // Refresh local data
+              } catch (error) {
+                Alert.alert(t('error'), error.message);
+              }
             },
           },
         ],
@@ -116,7 +127,7 @@ export default function OrderDetailsScreen() {
             <Text style={styles.label}>{t('expectedDate')}:</Text>
             <Text style={styles.value}>
               {order.expected_date ? format(new Date(order.expected_date),
-                  'dd MMM yyyy',
+                  'dd-MM-yyyy',
               ) : '-'}
             </Text>
           </View>
