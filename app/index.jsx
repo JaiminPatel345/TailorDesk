@@ -1,31 +1,29 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {
+  ActivityIndicator,
   FlatList,
-  Modal,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import {useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
-import {orderService} from '../services/database';
-import OrderCard from '../components/OrderCard';
-import Button from '../components/Button';
-import theme from '../constants/theme';
+import {FAB, Portal, Modal, Chip, IconButton, Menu} from 'react-native-paper';
 import {isPast, isThisWeek, isToday, isTomorrow} from 'date-fns';
 import {useFocusEffect} from '@react-navigation/native';
 import {useDispatch, useSelector} from 'react-redux';
 import {fetchOrders} from '../store/slices/ordersSlice';
 import {Ionicons} from '@expo/vector-icons';
+import {SafeAreaView} from 'react-native-safe-area-context';
+
+import {OrderCard, Searchbar} from '../components/paper';
+import theme from '../constants/theme';
 
 export default function HomeScreen() {
   const router = useRouter();
   const dispatch = useDispatch();
-  const {t} = useTranslation();
+  const {t, i18n} = useTranslation();
   
   // Redux State
   const {items: orders, status} = useSelector(state => state.orders);
@@ -34,6 +32,7 @@ export default function HomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [menuVisible, setMenuVisible] = useState(false);
   const [filters, setFilters] = useState({
     status: 'all',
     dateFilter: 'all',
@@ -60,7 +59,6 @@ export default function HomeScreen() {
   const applyFilters = (ordersList, query, currentFilters) => {
     let filtered = [...ordersList];
 
-    // Search filter
     if (query) {
       filtered = filtered.filter(
           (order) =>
@@ -69,13 +67,10 @@ export default function HomeScreen() {
       );
     }
 
-    // Status filter
     if (currentFilters.status !== 'all') {
-      filtered = filtered.filter((order) => order.status ===
-          currentFilters.status);
+      filtered = filtered.filter((order) => order.status === currentFilters.status);
     }
 
-    // Date filter
     if (currentFilters.dateFilter !== 'all' && filtered.length > 0) {
       filtered = filtered.filter((order) => {
         if (!order.expected_date) return false;
@@ -83,8 +78,7 @@ export default function HomeScreen() {
 
         switch (currentFilters.dateFilter) {
           case 'overdue':
-            return isPast(expectedDate) && order.status !== 'delivered' &&
-                order.status !== 'completed';
+            return isPast(expectedDate) && order.status !== 'delivered' && order.status !== 'completed';
           case 'today':
             return isToday(expectedDate);
           case 'tomorrow':
@@ -130,205 +124,190 @@ export default function HomeScreen() {
     return count;
   };
 
+  const switchLanguage = () => {
+    const newLang = i18n.language === 'en' ? 'gu' : 'en';
+    i18n.changeLanguage(newLang);
+    setMenuVisible(false);
+  };
+
   const renderFilterModal = () => (
-      <Modal
-          visible={filterModalVisible}
-          animationType="slide"
-          transparent={true}
-          onRequestClose={() => setFilterModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{t('filters')}</Text>
-              <TouchableOpacity onPress={() => setFilterModalVisible(false)}>
-                <Text style={styles.closeButton}>✕</Text>
-              </TouchableOpacity>
-            </View>
+      <Portal>
+        <Modal
+            visible={filterModalVisible}
+            onDismiss={() => setFilterModalVisible(false)}
+            contentContainerStyle={styles.modalContent}
+        >
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>{t('filters')}</Text>
+            <IconButton
+                icon="close"
+                size={24}
+                onPress={() => setFilterModalVisible(false)}
+            />
+          </View>
 
-            <ScrollView>
-              <View style={styles.filterSection}>
-                <Text style={styles.filterLabel}>{t('filterByStatus')}</Text>
-                <View style={styles.filterOptions}>
-                  {[
-                    'all',
-                    'new',
-                    'in_progress',
-                    'completed',
-                    'delivered',
-                  ].map((status) => (
-                      <TouchableOpacity
-                          key={status}
-                          style={[
-                            styles.filterOption,
-                            filters.status === status &&
-                            styles.filterOptionActive,
-                          ]}
-                          onPress={() => handleFilterChange('status', status)}
-                      >
-                        <Text
-                            style={[
-                              styles.filterOptionText,
-                              filters.status === status &&
-                              styles.filterOptionTextActive,
-                            ]}
-                        >
-                          {status === 'all' ? t('all') : t(status.replace('_',
-                              '',
-                          ))}
-                        </Text>
-                      </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-
-              <View style={styles.filterSection}>
-                <Text style={styles.filterLabel}>{t('filterByDate')}</Text>
-                <View style={styles.filterOptions}>
-                  {[
-                    'all',
-                    'overdue',
-                    'today',
-                    'tomorrow',
-                    'thisWeek',
-                  ].map((dateFilter) => (
-                      <TouchableOpacity
-                          key={dateFilter}
-                          style={[
-                            styles.filterOption,
-                            filters.dateFilter === dateFilter &&
-                            styles.filterOptionActive,
-                          ]}
-                          onPress={() => handleFilterChange('dateFilter',
-                              dateFilter,
-                          )}
-                      >
-                        <Text
-                            style={[
-                              styles.filterOptionText,
-                              filters.dateFilter === dateFilter &&
-                              styles.filterOptionTextActive,
-                            ]}
-                        >
-                          {t(dateFilter)}
-                        </Text>
-                      </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-            </ScrollView>
-
-            <View style={styles.modalActions}>
-              <Button
-                  title={t('close')}
-                  onPress={() => setFilterModalVisible(false)}
-                  variant="outline"
-                  style={{flex: 1, marginRight: theme.spacing.sm}}
-              />
-              <Button
-                  title={t('filter')}
-                  onPress={() => setFilterModalVisible(false)}
-                  style={{flex: 1}}
-              />
+          <View style={styles.filterSection}>
+            <Text style={styles.filterLabel}>{t('filterByStatus')}</Text>
+            <View style={styles.chipContainer}>
+              {['all', 'new', 'in_progress', 'completed', 'delivered'].map((statusItem) => (
+                  <Chip
+                      key={statusItem}
+                      mode={filters.status === statusItem ? 'flat' : 'outlined'}
+                      selected={filters.status === statusItem}
+                      onPress={() => handleFilterChange('status', statusItem)}
+                      style={styles.chip}
+                  >
+                    {statusItem === 'all' ? t('all') : t(statusItem.replace('_', ''))}
+                  </Chip>
+              ))}
             </View>
           </View>
-        </View>
-      </Modal>
+
+          <View style={styles.filterSection}>
+            <Text style={styles.filterLabel}>{t('filterByDate')}</Text>
+            <View style={styles.chipContainer}>
+              {['all', 'overdue', 'today', 'tomorrow', 'thisWeek'].map((dateFilter) => (
+                  <Chip
+                      key={dateFilter}
+                      mode={filters.dateFilter === dateFilter ? 'flat' : 'outlined'}
+                      selected={filters.dateFilter === dateFilter}
+                      onPress={() => handleFilterChange('dateFilter', dateFilter)}
+                      style={styles.chip}
+                  >
+                    {t(dateFilter)}
+                  </Chip>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.modalActions}>
+            <Text style={styles.actionText} onPress={clearFilters}>{t('clearFilters')}</Text>
+            <Text style={[styles.actionText, styles.applyText]} onPress={() => setFilterModalVisible(false)}>
+              {t('applyFilters')}
+            </Text>
+          </View>
+        </Modal>
+      </Portal>
   );
 
   const renderEmptyState = () => (
       <View style={styles.emptyState}>
-        <Ionicons name="clipboard-outline" size={64} color={theme.colors.textLight}
-                       style={{marginBottom: theme.spacing.lg}}/>
+        <Ionicons 
+          name="clipboard-outline" 
+          size={80} 
+          color={theme.colors.textLight}
+          style={{marginBottom: theme.spacing.lg}}
+        />
         <Text style={styles.emptyTitle}>{t('noOrders')}</Text>
         <Text style={styles.emptyDescription}>{t('createFirstOrder')}</Text>
-        <Button
-            title={t('newOrder')}
-            onPress={() => router.push('/create-order')}
-            style={styles.emptyButton}
-        />
+      </View>
+  );
+
+  const renderLoadingState = () => (
+      <View style={styles.loadingState}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={styles.loadingText}>{t('loading')}</Text>
       </View>
   );
 
   const activeFiltersCount = getActiveFiltersCount();
+  const isLoading = status === 'loading';
 
   return (
-      <View style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
-          <View style={styles.searchContainer}>
-            <Ionicons name="search-outline" size={20} color={theme.colors.textLight}
-                    style={{marginRight: theme.spacing.sm}}/>
-            <TextInput
-                style={styles.searchInput}
+          <View style={styles.headerTop}>
+            <Text style={styles.headerTitle}>{t('allOrders')}</Text>
+            
+            <Menu
+              visible={menuVisible}
+              onDismiss={() => setMenuVisible(false)}
+              anchor={
+                <IconButton
+                  icon="dots-vertical"
+                  size={24}
+                  onPress={() => setMenuVisible(true)}
+                />
+              }
+            >
+              <Menu.Item
+                onPress={switchLanguage}
+                title={i18n.language === 'en' ? 'ગુજરાતી' : 'English'}
+                leadingIcon="translate"
+              />
+            </Menu>
+          </View>
+          
+          <View style={styles.searchRow}>
+            <Searchbar
                 placeholder={t('searchOrders')}
-                placeholderTextColor={theme.colors.textLight}
                 value={searchQuery}
                 onChangeText={handleSearch}
+                style={styles.searchbar}
             />
-            {searchQuery !== '' && (
-                <TouchableOpacity onPress={() => setSearchQuery('')}>
-                  <Ionicons name="close-circle-outline" size={18} color={theme.colors.textLight}
-                     style={{padding: theme.spacing.sm}}/>
-                </TouchableOpacity>
-            )}
-          </View>
-
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-                style={styles.filterButton}
+            
+            <IconButton
+                icon="filter-variant"
+                mode="contained"
+                size={24}
+                containerColor={theme.colors.primary}
+                iconColor={theme.colors.white}
                 onPress={() => setFilterModalVisible(true)}
-            >
-              <Ionicons name="options-outline" size={24} color="#FFFFFF"/>
-              {activeFiltersCount > 0 && (
-                  <View style={styles.filterBadge}>
-                    <Text
-                        style={styles.filterBadgeText}>{activeFiltersCount}</Text>
-                  </View>
-              )}
-            </TouchableOpacity>
-
-            {activeFiltersCount > 0 && (
-                <TouchableOpacity style={styles.clearFilterButton}
-                                  onPress={clearFilters}>
-                  <Text style={styles.clearFilterText}>{t('clear')}</Text>
-                </TouchableOpacity>
-            )}
+                style={styles.filterButton}
+            />
           </View>
+
+          {activeFiltersCount > 0 && (
+              <View style={styles.activeFiltersRow}>
+                <Text style={styles.activeFiltersText}>
+                  {activeFiltersCount} {t('filter')}(s) active
+                </Text>
+                <IconButton
+                    icon="close-circle"
+                    size={20}
+                    onPress={clearFilters}
+                />
+              </View>
+          )}
         </View>
 
-        <FlatList
-            data={filteredOrders}
-            renderItem={({item}) => (
-                <OrderCard
-                    order={item}
-                    onPress={() => router.push(`/order-details/${item.id}`)}
-                />
-            )}
-            keyExtractor={(item) => item.id.toString()}
-            contentContainerStyle={filteredOrders.length === 0
-                ? styles.emptyContainer
-                : styles.list}
-            ListEmptyComponent={renderEmptyState}
-            refreshControl={
-              <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={onRefresh}
-                  colors={[theme.colors.primary]}
-                  tintColor={theme.colors.primary}
-              />
-            }
-        />
+        {isLoading && !refreshing ? (
+            renderLoadingState()
+        ) : (
+            <FlatList
+                data={filteredOrders}
+                renderItem={({item}) => (
+                    <OrderCard
+                        order={item}
+                        onPress={() => router.push(`/order-details/${item.id}`)}
+                    />
+                )}
+                keyExtractor={(item) => item.id.toString()}
+                contentContainerStyle={filteredOrders.length === 0
+                    ? styles.emptyContainer
+                    : styles.list}
+                ListEmptyComponent={renderEmptyState}
+                refreshControl={
+                  <RefreshControl
+                      refreshing={refreshing}
+                      onRefresh={onRefresh}
+                      colors={[theme.colors.primary]}
+                      tintColor={theme.colors.primary}
+                  />
+                }
+            />
+        )}
 
-        <TouchableOpacity
+        <FAB
+            icon="plus"
             style={styles.fab}
             onPress={() => router.push('/create-order')}
-            activeOpacity={0.8}
-        >
-          <Ionicons name="add" size={32} color="#FFFFFF"/>
-        </TouchableOpacity>
+            label={t('newOrder')}
+            labelStyle={{color: '#FFFFFF'}}
+        />
 
         {renderFilterModal()}
-      </View>
+      </SafeAreaView>
   );
 }
 
@@ -338,83 +317,51 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    display: 'flex',
-    gap: theme.spacing.sm,
     backgroundColor: theme.colors.surface,
     paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.md,
+    paddingTop: theme.spacing.sm,
+    paddingBottom: theme.spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
+    ...theme.shadows.sm,
   },
-  searchContainer: {
-    flex: 1,
+  headerTop: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: theme.colors.background,
-    borderRadius: theme.borderRadius.md,
-    paddingHorizontal: theme.spacing.md,
-    height: 48,
+    marginBottom: theme.spacing.md,
   },
-  searchIcon: {
-    fontSize: 20,
-    marginRight: theme.spacing.sm,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: theme.fontSize.md,
+  headerTitle: {
+    fontSize: theme.fontSize.xxl,
+    fontWeight: theme.fontWeight.bold,
     color: theme.colors.text,
-    paddingVertical: theme.spacing.md,
   },
-  clearIcon: {
-    fontSize: 18,
-    color: theme.colors.textLight,
-    padding: theme.spacing.sm,
-  },
-  headerActions: {
+  searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  searchbar: {
+    flex: 1,
   },
   filterButton: {
-    width: 48,
-    height: 48,
-    justifyContent: 'center',
+    margin: 0,
+  },
+  activeFiltersRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.borderRadius.md,
+    marginTop: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
   },
-  filterIcon: {
-    fontSize: 20,
-    color: '#FFFFFF',
-  },
-  filterBadge: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    backgroundColor: theme.colors.error,
-    borderRadius: theme.borderRadius.full,
-    width: 20,
-    height: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  filterBadgeText: {
-    color: '#FFFFFF',
-    fontSize: theme.fontSize.xs,
-    fontWeight: theme.fontWeight.bold,
-  },
-  clearFilterButton: {
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
-  },
-  clearFilterText: {
-    color: theme.colors.primary,
+  activeFiltersText: {
     fontSize: theme.fontSize.sm,
+    color: theme.colors.primary,
     fontWeight: theme.fontWeight.semibold,
+    flex: 1,
   },
   list: {
-    paddingTop: theme.spacing.md,
+    paddingTop: theme.spacing.sm,
+    paddingBottom: theme.spacing.xl * 3,
   },
   emptyContainer: {
     flex: 1,
@@ -424,10 +371,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: theme.spacing.xl,
-  },
-  emptyIcon: {
-    fontSize: 64,
-    marginBottom: theme.spacing.lg,
   },
   emptyTitle: {
     fontSize: theme.fontSize.xl,
@@ -441,95 +384,72 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: theme.spacing.lg,
   },
-  emptyButton: {
-    paddingHorizontal: theme.spacing.xl,
+  loadingState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: theme.spacing.xl * 3,
+  },
+  loadingText: {
+    marginTop: theme.spacing.md,
+    fontSize: theme.fontSize.md,
+    color: theme.colors.textSecondary,
   },
   fab: {
     position: 'absolute',
-    bottom: theme.spacing.xl,
-    right: theme.spacing.xl,
-    width: 64,
-    height: 64,
-    borderRadius: theme.borderRadius.full,
+    margin: theme.spacing.md,
+    right: 0,
+    bottom: 0,
     backgroundColor: theme.colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...theme.shadows.lg,
-  },
-  fabIcon: {
-    fontSize: 32,
-    color: '#FFFFFF',
-    fontWeight: theme.fontWeight.bold,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
   },
   modalContent: {
     backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.borderRadius.xl,
-    borderTopRightRadius: theme.borderRadius.xl,
-    paddingBottom: theme.spacing.xl,
+    margin: theme.spacing.lg,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing.lg,
     maxHeight: '80%',
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: theme.spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    marginBottom: theme.spacing.md,
   },
   modalTitle: {
     fontSize: theme.fontSize.xl,
     fontWeight: theme.fontWeight.bold,
     color: theme.colors.text,
   },
-  closeButton: {
-    fontSize: theme.fontSize.xxl,
-    color: theme.colors.textLight,
-    padding: theme.spacing.sm,
-  },
   filterSection: {
-    padding: theme.spacing.lg,
+    marginBottom: theme.spacing.lg,
   },
   filterLabel: {
     fontSize: theme.fontSize.md,
     fontWeight: theme.fontWeight.semibold,
     color: theme.colors.text,
-    marginBottom: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
-  filterOptions: {
+  chipContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: theme.spacing.sm,
   },
-  filterOption: {
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: theme.borderRadius.md,
-    borderWidth: 1.5,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-  },
-  filterOptionActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  filterOptionText: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.text,
-    fontWeight: theme.fontWeight.medium,
-  },
-  filterOptionTextActive: {
-    color: '#FFFFFF',
+  chip: {
+    marginRight: 0,
   },
   modalActions: {
     flexDirection: 'row',
-    paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
+    gap: theme.spacing.md,
+    marginTop: theme.spacing.md,
+    justifyContent: 'space-between',
+  },
+  actionText: {
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fontWeight.semibold,
+    color: theme.colors.error,
+    padding: theme.spacing.md,
+  },
+  applyText: {
+    color: theme.colors.primary,
   },
 });

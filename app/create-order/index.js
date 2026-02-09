@@ -1,18 +1,26 @@
 import React, {useEffect, useState} from 'react';
 import {
   Alert,
-  Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
+  FlatList,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
+import {
+  Portal,
+  Modal,
+  Card,
+  List,
+  Chip,
+  IconButton,
+  Divider,
+  ProgressBar,
+} from 'react-native-paper';
+import {format} from 'date-fns';
 import {
   customerService,
   entityService,
@@ -20,8 +28,7 @@ import {
   orderService,
 } from '../../services/database';
 import {notificationService} from '../../services/notification';
-import Button from '../../components/Button';
-import Input from '../../components/Input';
+import {Button, Input, Searchbar} from '../../components/paper';
 import theme from '../../constants/theme';
 import {useDispatch} from 'react-redux';
 import {createOrder} from '../../store/slices/ordersSlice';
@@ -30,6 +37,9 @@ export default function CreateOrderScreen() {
   const router = useRouter();
   const dispatch = useDispatch();
   const {t} = useTranslation();
+
+  // Multi-step state
+  const [currentStep, setCurrentStep] = useState(1); // 1: Customer, 2: Items, 3: Review
 
   // Customer selection
   const [customerSearch, setCustomerSearch] = useState('');
@@ -48,13 +58,13 @@ export default function CreateOrderScreen() {
   const [dateObject, setDateObject] = useState(new Date());
   const [orderItems, setOrderItems] = useState([]);
 
-  // Entity selection
+  // Entity/Item selection
   const [entities, setEntities] = useState([]);
   const [showEntityModal, setShowEntityModal] = useState(false);
   const [selectedEntity, setSelectedEntity] = useState(null);
   const [measurements, setMeasurements] = useState({});
   const [itemPrice, setItemPrice] = useState('');
-  const [editingPrice, setEditingPrice] = useState(false);
+  const [showMeasurementModal, setShowMeasurementModal] = useState(false);
 
   useEffect(() => {
     loadEntities();
@@ -80,13 +90,18 @@ export default function CreateOrderScreen() {
 
   const selectCustomer = (customer) => {
     setSelectedCustomer(customer);
-    setCustomerSearch(customer.name);
+    setCustomerSearch('');
     setSearchResults([]);
   };
 
   const handleCreateCustomer = async () => {
     if (!newCustomerData.name || !newCustomerData.mobile) {
       Alert.alert(t('error'), t('fillRequired'));
+      return;
+    }
+
+    if (newCustomerData.mobile.length !== 10) {
+      Alert.alert(t('error'), t('invalidMobile'));
       return;
     }
 
@@ -97,22 +112,18 @@ export default function CreateOrderScreen() {
         return;
       }
 
-      const id = await customerService.create(newCustomerData.name,
+      const id = await customerService.create(
+          newCustomerData.name,
           newCustomerData.mobile,
-          newCustomerData.address,
+          newCustomerData.address
       );
       const customer = await customerService.getById(id);
       setSelectedCustomer(customer);
-      setCustomerSearch(customer.name);
       setShowCustomerModal(false);
       setNewCustomerData({name: '', mobile: '', address: ''});
     } catch (error) {
       Alert.alert(t('error'), error.message);
     }
-  };
-
-  const openEntitySelection = () => {
-    setShowEntityModal(true);
   };
 
   const selectEntityForItem = async (entity) => {
@@ -121,23 +132,27 @@ export default function CreateOrderScreen() {
 
     // Check for previous measurements
     if (selectedCustomer) {
-      const prevMeasurements = await measurementService.get(selectedCustomer.id,
-          entity.id,
+      const prevMeasurements = await measurementService.get(
+          selectedCustomer.id,
+          entity.id
       );
       if (prevMeasurements) {
         setMeasurements(prevMeasurements);
       } else {
         // Initialize empty measurements
         const emptyMeasurements = {};
-        entity.fields.forEach(field => {
+        entity.fields.forEach((field) => {
           emptyMeasurements[field.field_name] = '';
         });
         setMeasurements(emptyMeasurements);
       }
     }
+
+    setShowEntityModal(false);
+    setShowMeasurementModal(true);
   };
 
-  const addItemToOrder = () => {
+  const addItemToOrder = async () => {
     if (!selectedEntity) return;
     if (!itemPrice || parseFloat(itemPrice) <= 0) {
       Alert.alert(t('error'), t('enterValidAmount'));
@@ -155,9 +170,10 @@ export default function CreateOrderScreen() {
 
     // Save measurements for this customer
     if (selectedCustomer) {
-      measurementService.save(selectedCustomer.id,
+      await measurementService.save(
+          selectedCustomer.id,
           selectedEntity.id,
-          measurements,
+          measurements
       );
     }
 
@@ -165,7 +181,7 @@ export default function CreateOrderScreen() {
     setSelectedEntity(null);
     setMeasurements({});
     setItemPrice('');
-    setShowEntityModal(false);
+    setShowMeasurementModal(false);
   };
 
   const removeItem = (index) => {
@@ -174,6 +190,14 @@ export default function CreateOrderScreen() {
 
   const calculateTotal = () => {
     return orderItems.reduce((sum, item) => sum + item.price, 0);
+  };
+
+  const handleDateChange = (event, selectedDate) => {
+    setShowDatePicker(false);
+    if (selectedDate) {
+      setDateObject(selectedDate);
+      setExpectedDate(format(selectedDate, 'dd MMM yyyy'));
+    }
   };
 
   const handleCreateOrder = async () => {
@@ -189,7 +213,7 @@ export default function CreateOrderScreen() {
 
     try {
       const totalPrice = calculateTotal();
-      
+
       // Format date for database (YYYY-MM-DD)
       let dbDate = null;
       if (expectedDate && dateObject) {
@@ -199,460 +223,592 @@ export default function CreateOrderScreen() {
         dbDate = `${year}-${month}-${day}`;
       }
 
-      const result = await dispatch(createOrder({
-        customerId: selectedCustomer.id,
-        totalPrice,
-        expectedDate: dbDate,
-        items: orderItems,
-      })).unwrap();
-      
-      const orderId = result.id;
+      const orderId = await orderService.create(
+          selectedCustomer.id,
+          orderItems,
+          totalPrice,
+          dbDate
+      );
 
-      // Schedule notifications
-      if (expectedDate) {
-        const itemNames = orderItems.map(i => i.entityName).join(', ');
-        await notificationService.scheduleOrderReminder(orderId,
-            selectedCustomer.name,
-            dateObject, // Use actual Date object
-            itemNames,
-        );
-        await notificationService.scheduleDayOfReminder(orderId,
-            selectedCustomer.name,
-            dateObject, // Use actual Date object
-            itemNames,
-        );
+      // Dispatch to Redux
+      dispatch(createOrder({
+        id: orderId,
+        customer_id: selectedCustomer.id,
+        customer_name: selectedCustomer.name,
+        customer_mobile: selectedCustomer.mobile,
+        total_price: totalPrice,
+        pending_amount: totalPrice,
+        status: 'new',
+        expected_date: dbDate,
+        created_at: new Date().toISOString(),
+      }));
+
+      // Schedule notification if expected date is set
+      if (dbDate) {
+        await notificationService.scheduleOrderReminder(orderId, dbDate);
       }
 
       Alert.alert(t('success'), t('savedSuccessfully'), [
-        {text: t('close'), onPress: () => router.back()},
+        {
+          text: t('close'),
+          onPress: () => router.back(),
+        },
       ]);
     } catch (error) {
+      console.error('Create order error:', error);
       Alert.alert(t('error'), error.message);
     }
   };
 
-  return (
-      <ScrollView style={styles.container}>
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('selectCustomer')}</Text>
-          <TextInput
-              style={styles.searchInput}
-              placeholder={t('searchCustomer')}
-              value={customerSearch}
-              onChangeText={setCustomerSearch}
-          />
+  const handleNext = () => {
+    if (currentStep === 1) {
+      if (!selectedCustomer) {
+        Alert.alert(t('error'), t('selectCustomer'));
+        return;
+      }
+      setCurrentStep(2);
+    } else if (currentStep === 2) {
+      if (orderItems.length === 0) {
+        Alert.alert(t('error'), t('selectAtLeastOne'));
+        return;
+      }
+      setCurrentStep(3);
+    }
+  };
 
-          {searchResults.length > 0 && (
-              <View style={styles.searchResults}>
-                {searchResults.map(customer => (
-                    <TouchableOpacity
-                        key={customer.id}
-                        style={styles.searchResult}
-                        onPress={() => selectCustomer(customer)}
-                    >
-                      <Text style={styles.resultName}>{customer.name}</Text>
-                      <Text style={styles.resultMobile}>{customer.mobile}</Text>
-                    </TouchableOpacity>
-                ))}
-              </View>
-          )}
+  const handleBack = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+    } else {
+      router.back();
+    }
+  };
 
-          {!selectedCustomer && searchResults.length === 0 &&
-              customerSearch.length > 0 && (
-                  <Button
-                      title={t('createNewCustomer')}
-                      variant="outline"
-                      onPress={() => {
-                        setNewCustomerData({
-                          ...newCustomerData,
-                          name: customerSearch,
-                        });
-                        setShowCustomerModal(true);
-                      }}
+  // Render Step 1: Customer Selection
+  const renderCustomerStep = () => (
+      <View style={styles.stepContainer}>
+        <Text style={styles.stepTitle}>{t('selectCustomer')}</Text>
+
+        {selectedCustomer ? (
+            <Card style={styles.selectedCard}>
+              <Card.Content>
+                <View style={styles.selectedHeader}>
+                  <View style={{flex: 1}}>
+                    <Text style={styles.selectedName}>{selectedCustomer.name}</Text>
+                    <Text style={styles.selectedMobile}>{selectedCustomer.mobile}</Text>
+                    {selectedCustomer.address && (
+                        <Text style={styles.selectedAddress}>{selectedCustomer.address}</Text>
+                    )}
+                  </View>
+                  <IconButton
+                      icon="close"
+                      onPress={() => setSelectedCustomer(null)}
                   />
+                </View>
+              </Card.Content>
+            </Card>
+        ) : (
+            <>
+              <Searchbar
+                  placeholder={t('searchCustomer')}
+                  value={customerSearch}
+                  onChangeText={setCustomerSearch}
+                  style={styles.searchbar}
+              />
+
+              {searchResults.length > 0 && (
+                  <Card style={styles.resultsCard}>
+                    <FlatList
+                        data={searchResults}
+                        keyExtractor={(item) => item.id.toString()}
+                        renderItem={({item}) => (
+                            <List.Item
+                                title={item.name}
+                                description={item.mobile}
+                                onPress={() => selectCustomer(item)}
+                                left={(props) => <List.Icon {...props} icon="account" />}
+                            />
+                        )}
+                        ItemSeparatorComponent={() => <Divider />}
+                    />
+                  </Card>
               )}
 
-          {selectedCustomer && (
-              <View style={styles.selectedCustomer}>
-                <Text style={styles.customerName}>{selectedCustomer.name}</Text>
-                <Text
-                    style={styles.customerMobile}>{selectedCustomer.mobile}</Text>
-              </View>
-          )}
-        </View>
+              <Button
+                  title={t('createNewCustomer')}
+                  onPress={() => setShowCustomerModal(true)}
+                  mode="outlined"
+                  icon="account-plus"
+                  style={styles.createButton}
+              />
+            </>
+        )}
 
-        <View style={styles.section}>
-          <TouchableOpacity onPress={() => setShowDatePicker(true)}>
-            <View pointerEvents="none">
+        {selectedCustomer && (
+            <>
               <Input
                   label={t('expectedDate')}
                   value={expectedDate}
-                  placeholder="DD-MM-YYYY"
+                  placeholder={t('expectedDate')}
                   editable={false}
+                  right={
+                    <IconButton
+                        icon="calendar"
+                        onPress={() => setShowDatePicker(true)}
+                    />
+                  }
               />
+
+              {showDatePicker && (
+                  <DateTimePicker
+                      value={dateObject}
+                      mode="date"
+                      display="default"
+                      minimumDate={new Date()}
+                      onChange={handleDateChange}
+                  />
+              )}
+            </>
+        )}
+      </View>
+  );
+
+  // Render Step 2: Items Selection
+  const renderItemsStep = () => (
+      <View style={styles.stepContainer}>
+        <Text style={styles.stepTitle}>{t('addItems')}</Text>
+
+        {orderItems.length > 0 && (
+            <View style={styles.itemsList}>
+              {orderItems.map((item, index) => (
+                  <Card key={index} style={styles.itemCard}>
+                    <Card.Content>
+                      <View style={styles.itemHeader}>
+                        <View style={{flex: 1}}>
+                          <Text style={styles.itemName}>{item.entityName}</Text>
+                          <Text style={styles.itemPrice}>₹{item.price.toFixed(2)}</Text>
+                        </View>
+                        <IconButton
+                            icon="delete"
+                            iconColor={theme.colors.error}
+                            onPress={() => removeItem(index)}
+                        />
+                      </View>
+                    </Card.Content>
+                  </Card>
+              ))}
             </View>
-          </TouchableOpacity>
-          {showDatePicker && (
-              <DateTimePicker
-                  value={dateObject}
-                  mode="date"
-                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                  onChange={(event, selectedDate) => {
-                    if (event.type === 'set') {
-                      const currentDate = selectedDate || dateObject;
-                      setShowDatePicker(Platform.OS === 'ios');
-                      setDateObject(currentDate);
+        )}
 
-                      // Format DD-MM-YYYY
-                      const day = String(currentDate.getDate()).padStart(2, '0');
-                      const month = String(currentDate.getMonth() + 1).padStart(2, '0');
-                      const year = currentDate.getFullYear();
-                      setExpectedDate(`${day}-${month}-${year}`);
-                    } else {
-                      setShowDatePicker(false);
-                    }
-                  }}
-                  minimumDate={new Date()}
-              />
-          )}
-        </View>
+        <Button
+            title={t('selectEntity')}
+            onPress={() => setShowEntityModal(true)}
+            mode="contained"
+            icon="plus"
+        />
+      </View>
+  );
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('items')}</Text>
-          {orderItems.map((item, index) => (
-              <View key={index} style={styles.itemCard}>
-                <View style={styles.itemHeader}>
-                  <Text style={styles.itemName}>{item.entityName}</Text>
-                  <Text style={styles.itemPrice}>₹{item.price.toFixed(2)}</Text>
+  // Render Step 3: Review
+  const renderReviewStep = () => (
+      <View style={styles.stepContainer}>
+        <Text style={styles.stepTitle}>{t('orderSummary')}</Text>
+
+        <Card style={styles.summaryCard}>
+          <Card.Content>
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>{t('customer')}:</Text>
+              <Text style={styles.summaryValue}>{selectedCustomer?.name}</Text>
+            </View>
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>{t('mobile')}:</Text>
+              <Text style={styles.summaryValue}>{selectedCustomer?.mobile}</Text>
+            </View>
+            {expectedDate && (
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>{t('expectedDate')}:</Text>
+                  <Text style={styles.summaryValue}>{expectedDate}</Text>
                 </View>
-                <TouchableOpacity onPress={() => removeItem(index)}>
-                  <Text style={styles.removeButton}>{t('delete')}</Text>
-                </TouchableOpacity>
-              </View>
-          ))}
+            )}
+            <Divider style={{marginVertical: theme.spacing.md}} />
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>{t('items')}:</Text>
+              <Text style={styles.summaryValue}>{orderItems.length}</Text>
+            </View>
+            <View style={styles.summaryRow}>
+              <Text style={styles.totalLabel}>{t('totalAmount')}:</Text>
+              <Text style={styles.totalValue}>₹{calculateTotal().toFixed(2)}</Text>
+            </View>
+          </Card.Content>
+        </Card>
 
+        <Text style={styles.itemsTitle}>{t('items')}:</Text>
+        {orderItems.map((item, index) => (
+            <Card key={index} style={styles.itemCard}>
+              <Card.Content>
+                <Text style={styles.itemName}>{item.entityName}</Text>
+                <Text style={styles.itemPrice}>₹{item.price.toFixed(2)}</Text>
+              </Card.Content>
+            </Card>
+        ))}
+      </View>
+  );
+
+  return (
+      <View style={styles.container}>
+        {/* Header */}
+        <View style={styles.header}>
+          <IconButton icon="arrow-left" onPress={handleBack} />
+          <Text style={styles.headerTitle}>{t('createOrder')}</Text>
+          <View style={{width: 40}} />
+        </View>
+
+        {/* Progress Indicator */}
+        <View style={styles.progressContainer}>
+          <ProgressBar progress={currentStep / 3} color={theme.colors.primary} />
+          <View style={styles.stepsIndicator}>
+            <Chip
+                mode={currentStep === 1 ? 'flat' : 'outlined'}
+                selected={currentStep === 1}
+                compact
+            >
+              1. {t('customer')}
+            </Chip>
+            <Chip
+                mode={currentStep === 2 ? 'flat' : 'outlined'}
+                selected={currentStep === 2}
+                compact
+            >
+              2. {t('items')}
+            </Chip>
+            <Chip
+                mode={currentStep === 3 ? 'flat' : 'outlined'}
+                selected={currentStep === 3}
+                compact
+            >
+              3. {t('orderSummary')}
+            </Chip>
+          </View>
+        </View>
+
+        {/* Content */}
+        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+          {currentStep === 1 && renderCustomerStep()}
+          {currentStep === 2 && renderItemsStep()}
+          {currentStep === 3 && renderReviewStep()}
+        </ScrollView>
+
+        {/* Footer Actions */}
+        <View style={styles.footer}>
           <Button
-              title={t('addItems')}
-              variant="outline"
-              onPress={openEntitySelection}
+              title={currentStep === 1 ? t('cancel') : t('back')}
+              onPress={handleBack}
+              mode="outlined"
+              style={{flex: 1, marginRight: theme.spacing.sm}}
           />
-
-          {orderItems.length > 0 && (
-              <View style={styles.totalCard}>
-                <Text style={styles.totalLabel}>{t('totalAmount')}</Text>
-                <Text style={styles.totalValue}>₹{calculateTotal().
-                    toFixed(2)}</Text>
-              </View>
-          )}
+          <Button
+              title={currentStep === 3 ? t('create') : t('next')}
+              onPress={currentStep === 3 ? handleCreateOrder : handleNext}
+              mode="contained"
+              style={{flex: 1}}
+          />
         </View>
 
-        <View style={styles.actions}>
-          <Button title={t('cancel')} variant="outline"
-                  onPress={() => router.back()}/>
-          <Button title={t('create')} onPress={handleCreateOrder}/>
-        </View>
-
-        {/* New Customer Modal */}
-        <Modal visible={showCustomerModal} animationType="slide">
-          <View style={styles.modal}>
+        {/* Customer Modal */}
+        <Portal>
+          <Modal
+              visible={showCustomerModal}
+              onDismiss={() => setShowCustomerModal(false)}
+              contentContainerStyle={styles.modalContent}
+          >
             <Text style={styles.modalTitle}>{t('createNewCustomer')}</Text>
             <Input
                 label={t('customerName')}
                 value={newCustomerData.name}
-                onChangeText={text => setNewCustomerData(prev => ({
-                  ...prev,
-                  name: text,
-                }))}
+                onChangeText={(text) =>
+                    setNewCustomerData({...newCustomerData, name: text})
+                }
                 required
             />
             <Input
                 label={t('mobileNumber')}
                 value={newCustomerData.mobile}
-                onChangeText={text => setNewCustomerData(prev => ({
-                  ...prev,
-                  mobile: text,
-                }))}
+                onChangeText={(text) =>
+                    setNewCustomerData({...newCustomerData, mobile: text})
+                }
                 keyboardType="phone-pad"
+                maxLength={10}
                 required
             />
             <Input
                 label={t('address')}
                 value={newCustomerData.address}
-                onChangeText={text => setNewCustomerData(prev => ({
-                  ...prev,
-                  address: text,
-                }))}
+                onChangeText={(text) =>
+                    setNewCustomerData({...newCustomerData, address: text})
+                }
                 multiline
             />
             <View style={styles.modalActions}>
-              <Button title={t('cancel')} variant="outline"
-                      onPress={() => setShowCustomerModal(false)}/>
-              <Button title={t('save')} onPress={handleCreateCustomer}/>
+              <Button
+                  title={t('cancel')}
+                  onPress={() => setShowCustomerModal(false)}
+                  mode="outlined"
+                  style={{flex: 1, marginRight: theme.spacing.sm}}
+              />
+              <Button
+                  title={t('save')}
+                  onPress={handleCreateCustomer}
+                  mode="contained"
+                  style={{flex: 1}}
+              />
             </View>
-          </View>
-        </Modal>
+          </Modal>
+        </Portal>
 
         {/* Entity Selection Modal */}
-        <Modal visible={showEntityModal} animationType="slide">
-          <ScrollView style={styles.modal}>
-            <Text style={styles.modalTitle}>{selectedEntity ? t(
-                'enterMeasurements') : t('selectEntity')}</Text>
-
-            {!selectedEntity ? (
-                <>
-                  {entities.map(entity => (
-                      <TouchableOpacity
-                          key={entity.id}
-                          style={styles.entityCard}
-                          onPress={() => selectEntityForItem(entity)}
-                      >
-                        <Text style={styles.entityName}>{entity.name}</Text>
-                        {entity.default_price && <Text
-                            style={styles.entityPrice}>₹{entity.default_price}</Text>}
-                      </TouchableOpacity>
-                  ))}
-                  
-                  <View style={styles.modalActions}>
-                    <Button 
-                      title={t('close')} 
-                      variant="outline"
-                      onPress={() => setShowEntityModal(false)}
+        <Portal>
+          <Modal
+              visible={showEntityModal}
+              onDismiss={() => setShowEntityModal(false)}
+              contentContainerStyle={styles.modalContent}
+          >
+            <Text style={styles.modalTitle}>{t('selectEntity')}</Text>
+            <FlatList
+                data={entities}
+                keyExtractor={(item) => item.id.toString()}
+                renderItem={({item}) => (
+                    <List.Item
+                        title={item.name}
+                        description={item.default_price ? `₹${item.default_price}` : ''}
+                        onPress={() => selectEntityForItem(item)}
+                        left={(props) => <List.Icon {...props} icon="apps" />}
                     />
-                  </View>
-                </>
-            ) : (
-                <View>
-                  <View style={styles.priceSection}>
-                    <Text style={styles.label}>{t('price')}</Text>
-                    {!editingPrice ? (
-                        <View style={styles.priceDisplay}>
-                          <Text style={styles.priceText}>₹{itemPrice}</Text>
-                          <Button title={t('editPrice')} size="sm"
-                                  variant="outline"
-                                  onPress={() => setEditingPrice(true)}/>
-                        </View>
-                    ) : (
-                        <View style={styles.priceEdit}>
-                          <Input
-                              value={itemPrice}
-                              onChangeText={setItemPrice}
-                              keyboardType="numeric"
-                          />
-                          <Button title={t('updatePrice')} size="sm"
-                                  onPress={() => setEditingPrice(false)}/>
-                        </View>
-                    )}
-                  </View>
+                )}
+                ItemSeparatorComponent={() => <Divider />}
+            />
+            <Button
+                title={t('close')}
+                onPress={() => setShowEntityModal(false)}
+                mode="outlined"
+                style={{marginTop: theme.spacing.md}}
+            />
+          </Modal>
+        </Portal>
 
-                  {selectedEntity.fields.map(field => (
-                      <View key={field.id} style={styles.measurementField}>
-                        {field.field_type === 'dropdown' ? (
-                            <View>
-                              <Text
-                                  style={styles.label}>{field.field_name}</Text>
-                              {field.field_options?.split(',').map(option => (
-                                  <TouchableOpacity
-                                      key={option}
-                                      style={[
-                                        styles.dropdownOption,
-                                        measurements[field.field_name] ===
-                                        option.trim() &&
-                                        styles.dropdownOptionActive,
-                                      ]}
-                                      onPress={() => setMeasurements(prev => ({
-                                        ...prev,
-                                        [field.field_name]: option.trim(),
-                                      }))}
-                                  >
-                                    <Text>{option.trim()}</Text>
-                                  </TouchableOpacity>
-                              ))}
-                            </View>
-                        ) : (
-                            <Input
-                                label={field.field_name}
-                                value={measurements[field.field_name] || ''}
-                                onChangeText={text => setMeasurements(prev => ({
-                                  ...prev,
-                                  [field.field_name]: text,
-                                }))}
-                                keyboardType={field.field_type === 'number'
-                                    ? 'numeric'
-                                    : 'default'}
-                            />
-                        )}
-                      </View>
-                  ))}
+        {/* Measurement Modal */}
+        <Portal>
+          <Modal
+              visible={showMeasurementModal}
+              onDismiss={() => setShowMeasurementModal(false)}
+              contentContainerStyle={styles.modalContent}
+          >
+            <Text style={styles.modalTitle}>{selectedEntity?.name}</Text>
+            <ScrollView style={{maxHeight: 400}}>
+              <Input
+                  label={t('price')}
+                  value={itemPrice}
+                  onChangeText={setItemPrice}
+                  keyboardType="numeric"
+                  required
+              />
 
-                  <View style={styles.modalActions}>
-                    <Button title={t('cancel')} variant="outline"
-                            onPress={() => {
-                              setSelectedEntity(null);
-                              setShowEntityModal(false);
-                            }}/>
-                    <Button title={t('addItems')} onPress={addItemToOrder}/>
-                  </View>
-                </View>
-            )}
-          </ScrollView>
-        </Modal>
-      </ScrollView>
+              <Text style={styles.measurementsTitle}>{t('measurements')}</Text>
+              {selectedEntity?.fields.map((field, index) => (
+                  <Input
+                      key={index}
+                      label={field.field_name}
+                      value={measurements[field.field_name] || ''}
+                      onChangeText={(text) =>
+                          setMeasurements({...measurements, [field.field_name]: text})
+                      }
+                      keyboardType={field.field_type === 'number' ? 'numeric' : 'default'}
+                  />
+              ))}
+            </ScrollView>
+
+            <View style={styles.modalActions}>
+              <Button
+                  title={t('cancel')}
+                  onPress={() => setShowMeasurementModal(false)}
+                  mode="outlined"
+                  style={{flex: 1, marginRight: theme.spacing.sm}}
+              />
+              <Button
+                  title={t('addItems')}
+                  onPress={addItemToOrder}
+                  mode="contained"
+                  style={{flex: 1}}
+              />
+            </View>
+          </Modal>
+        </Portal>
+      </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: theme.colors.background},
-  section: {padding: theme.spacing.md, marginBottom: theme.spacing.md},
-  sectionTitle: {
-    fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.bold,
-    marginBottom: theme.spacing.md,
+  container: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
   },
-  searchInput: {
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: theme.colors.surface,
-    padding: theme.spacing.md,
-    borderRadius: theme.borderRadius.md,
-    fontSize: theme.fontSize.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  searchResults: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.md,
-    marginTop: theme.spacing.sm, ...theme.shadows.md,
-  },
-  searchResult: {
-    padding: theme.spacing.md,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
-  resultName: {
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
+  headerTitle: {
+    fontSize: theme.fontSize.xl,
+    fontWeight: theme.fontWeight.bold,
+    color: theme.colors.text,
   },
-  resultMobile: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
+  progressContainer: {
+    backgroundColor: theme.colors.surface,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
   },
-  selectedCustomer: {
-    backgroundColor: theme.colors.surfaceLight,
-    padding: theme.spacing.md,
-    borderRadius: theme.borderRadius.md,
+  stepsIndicator: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     marginTop: theme.spacing.md,
+    gap: theme.spacing.sm,
   },
-  customerName: {
+  content: {
+    flex: 1,
+    padding: theme.spacing.md,
+  },
+  stepContainer: {
+    flex: 1,
+  },
+  stepTitle: {
     fontSize: theme.fontSize.lg,
     fontWeight: theme.fontWeight.bold,
+    color: theme.colors.text,
+    marginBottom: theme.spacing.md,
   },
-  customerMobile: {
+  searchbar: {
+    marginBottom: theme.spacing.md,
+  },
+  resultsCard: {
+    marginBottom: theme.spacing.md,
+    maxHeight: 300,
+  },
+  createButton: {
+    marginTop: theme.spacing.sm,
+  },
+  selectedCard: {
+    marginBottom: theme.spacing.md,
+  },
+  selectedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  selectedName: {
+    fontSize: theme.fontSize.lg,
+    fontWeight: theme.fontWeight.bold,
+    color: theme.colors.text,
+  },
+  selectedMobile: {
     fontSize: theme.fontSize.md,
     color: theme.colors.textSecondary,
+    marginTop: theme.spacing.xs,
+  },
+  selectedAddress: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.textLight,
+    marginTop: theme.spacing.xs,
+  },
+  itemsList: {
+    marginBottom: theme.spacing.md,
   },
   itemCard: {
-    backgroundColor: theme.colors.surface,
-    padding: theme.spacing.md,
-    borderRadius: theme.borderRadius.md,
-    marginBottom: theme.spacing.sm, ...theme.shadows.sm,
+    marginBottom: theme.spacing.sm,
   },
   itemHeader: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: theme.spacing.sm,
   },
   itemName: {
     fontSize: theme.fontSize.md,
     fontWeight: theme.fontWeight.semibold,
+    color: theme.colors.text,
   },
   itemPrice: {
     fontSize: theme.fontSize.md,
-    color: theme.colors.primary,
     fontWeight: theme.fontWeight.bold,
+    color: theme.colors.primary,
+    marginTop: theme.spacing.xs,
   },
-  removeButton: {
-    color: theme.colors.error,
-    fontWeight: theme.fontWeight.semibold,
+  summaryCard: {
+    marginBottom: theme.spacing.lg,
   },
-  totalCard: {
-    backgroundColor: theme.colors.primary,
-    padding: theme.spacing.lg,
-    borderRadius: theme.borderRadius.md,
-    marginTop: theme.spacing.md,
-    alignItems: 'center',
-  },
-  totalLabel: {
-    fontSize: theme.fontSize.md,
-    color: '#FFF',
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     marginBottom: theme.spacing.sm,
   },
-  totalValue: {
-    fontSize: theme.fontSize.xxxl,
+  summaryLabel: {
+    fontSize: theme.fontSize.md,
+    color: theme.colors.textSecondary,
+  },
+  summaryValue: {
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fontWeight.semibold,
+    color: theme.colors.text,
+  },
+  totalLabel: {
+    fontSize: theme.fontSize.lg,
     fontWeight: theme.fontWeight.bold,
-    color: '#FFF',
+    color: theme.colors.text,
   },
-  actions: {
+  totalValue: {
+    fontSize: theme.fontSize.lg,
+    fontWeight: theme.fontWeight.bold,
+    color: theme.colors.primary,
+  },
+  itemsTitle: {
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fontWeight.semibold,
+    color: theme.colors.text,
+    marginBottom: theme.spacing.sm,
+  },
+  footer: {
     flexDirection: 'row',
-    gap: theme.spacing.md,
     padding: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    ...theme.shadows.lg,
   },
-  modal: {
-    flex: 1,
+  modalContent: {
+    backgroundColor: theme.colors.surface,
+    margin: theme.spacing.lg,
     padding: theme.spacing.lg,
-    backgroundColor: theme.colors.background,
+    borderRadius: theme.borderRadius.lg,
+    maxHeight: '80%',
   },
   modalTitle: {
-    fontSize: theme.fontSize.xxl,
+    fontSize: theme.fontSize.xl,
     fontWeight: theme.fontWeight.bold,
-    marginBottom: theme.spacing.lg,
+    color: theme.colors.text,
+    marginBottom: theme.spacing.md,
+  },
+  measurementsTitle: {
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fontWeight.semibold,
+    color: theme.colors.text,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
   modalActions: {
     flexDirection: 'row',
-    gap: theme.spacing.md,
-    marginVertical: theme.spacing.xl,
-  },
-  entityCard: {
-    backgroundColor: theme.colors.surface,
-    padding: theme.spacing.md,
-    borderRadius: theme.borderRadius.md,
-    marginBottom: theme.spacing.sm,
-    flexDirection: 'row',
-    justifyContent: 'space-between', ...theme.shadows.sm,
-  },
-  entityName: {
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
-  },
-  entityPrice: {
-    fontSize: theme.fontSize.md,
-    color: theme.colors.primary,
-    fontWeight: theme.fontWeight.bold,
-  },
-  priceSection: {marginBottom: theme.spacing.lg},
-  label: {
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
-    marginBottom: theme.spacing.sm,
-  },
-  priceDisplay: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
-  },
-  priceText: {
-    fontSize: theme.fontSize.xl,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.primary,
-  },
-  priceEdit: {gap: theme.spacing.md},
-  measurementField: {marginBottom: theme.spacing.md},
-  dropdownOption: {
-    padding: theme.spacing.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius.sm,
-    marginBottom: theme.spacing.xs,
-  },
-  dropdownOptionActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
+    marginTop: theme.spacing.md,
   },
 });

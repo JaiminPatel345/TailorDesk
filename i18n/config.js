@@ -9,6 +9,7 @@ const resources = {
       customers: 'Customers',
       entities: 'Templates',
       analytics: 'Analytics',
+      settings: 'Settings',
 
       // Home Screen
       allOrders: 'All Orders',
@@ -17,6 +18,9 @@ const resources = {
       newOrder: 'New Order',
       noOrders: 'No orders found',
       createFirstOrder: 'Create your first order',
+      clear: 'Clear',
+      refresh: 'Refresh',
+      loading: 'Loading...',
 
       // Order Status
       status: 'Status',
@@ -35,6 +39,10 @@ const resources = {
       pendingAmount: 'Pending',
       items: 'Items',
       measurements: 'Measurements',
+      orderNumber: 'Order #',
+      createdOn: 'Created On',
+      notes: 'Notes',
+      addNote: 'Add Note',
 
       // Create Order
       createOrder: 'Create Order',
@@ -53,6 +61,10 @@ const resources = {
       updatePrice: 'Update Price',
       enterMeasurements: 'Enter Measurements',
       usePreviousMeasurements: 'Use Previous Measurements',
+      orderSummary: 'Order Summary',
+      confirm: 'Confirm',
+      back: 'Back',
+      next: 'Next',
 
       // Customer Management
       customerManagement: 'Customer Management',
@@ -62,6 +74,11 @@ const resources = {
       confirmDelete: 'Are you sure you want to delete this customer?',
       customerOrders: 'Orders',
       customerBalance: 'Balance',
+      noCustomers: 'No customers found',
+      addFirstCustomer: 'Add your first customer',
+      customerDetails: 'Customer Details',
+      totalOrders: 'Total Orders',
+      favoriteCustomers: 'Favorite Customers',
 
       // Entity Management
       entityManagement: 'Template Management',
@@ -78,6 +95,10 @@ const resources = {
       number: 'Number',
       dropdown: 'Dropdown',
       dropdownOptions: 'Options (comma separated)',
+      noEntities: 'No templates found',
+      createFirstEntity: 'Create your first template',
+      duplicateTemplate: 'Duplicate Template',
+      templatePreview: 'Template Preview',
 
       // Khatabook
       khatabook: 'Khatabook',
@@ -88,6 +109,10 @@ const resources = {
       clearBalance: 'Clear Balance',
       totalDue: 'Total Due',
       totalPaid: 'Total Paid',
+      noPayments: 'No payment history',
+      recordFirstPayment: 'Record your first payment',
+      remainingBalance: 'Remaining Balance',
+      fullPayment: 'Full Payment',
 
       // Analytics
       selectPeriod: 'Select Period',
@@ -99,6 +124,13 @@ const resources = {
       lastYear: 'Last Year',
       customRange: 'Custom Range',
       totalIncome: 'Total Income',
+      totalRevenue: 'Total Revenue',
+      ordersCompleted: 'Orders Completed',
+      pendingOrders: 'Pending Orders',
+      topCustomers: 'Top Customers',
+      popularTemplates: 'Popular Templates',
+      revenueByMonth: 'Revenue by Month',
+      revenueByCustomer: 'Revenue by Customer',
 
       // Common
       date: 'Date',
@@ -114,6 +146,18 @@ const resources = {
       create: 'Create',
       optional: 'Optional',
       required: 'Required',
+      from: 'From',
+      to: 'To',
+      apply: 'Apply',
+      reset: 'Reset',
+      share: 'Share',
+      export: 'Export',
+      import: 'Import',
+      done: 'Done',
+      skip: 'Skip',
+      more: 'More',
+      less: 'Less',
+      viewAll: 'View All',
 
       // Messages
       savedSuccessfully: 'Saved successfully',
@@ -121,6 +165,12 @@ const resources = {
       updatedSuccessfully: 'Updated successfully',
       errorOccurred: 'An error occurred',
       fillRequired: 'Please fill all required fields',
+      success: 'Success',
+      error: 'Error',
+      warning: 'Warning',
+      info: 'Info',
+      confirmAction: 'Are you sure?',
+      cannotUndo: 'This action cannot be undone',
 
       // Filter Options
       filterByStatus: 'Filter by Status',
@@ -130,6 +180,8 @@ const resources = {
       dueToday: 'Due Today',
       dueTomorrow: 'Due Tomorrow',
       thisWeek: 'This Week',
+      applyFilters: 'Apply Filters',
+      clearFilters: 'Clear Filters',
 
       // Actions
       markInProgress: 'Mark In Progress',
@@ -137,12 +189,76 @@ const resources = {
       markDelivered: 'Mark Delivered',
       recordPayment: 'Record Payment',
       viewDetails: 'View Details',
+      editOrder: 'Edit Order',
+      deleteOrder: 'Delete Order',
+      duplicateOrder: 'Duplicate Order',
+      shareOrder: 'Share Order',
+      generateInvoice: 'Generate Invoice',
+      shareViaWhatsApp: 'Share via WhatsApp',
+      call: 'Call',
+      sendReminder: 'Send Reminder',
 
       // Validation
       invalidMobile: 'Invalid mobile number',
       mobileExists: 'Mobile number already exists',
       enterValidAmount: 'Enter valid amount',
       selectAtLeastOne: 'Select at least one item',
+      invalidDate: 'Invalid date',
+      dateInPast: 'Date cannot be in the past',
+      requiredField: 'This field is required',
+      invalidEmail: 'Invalid email address',
+      minimumAmount: 'Amount must be greater than 0',
+      invalidInput: 'Invalid input',
+
+      // Settings
+      theme: 'Theme',
+      lightMode: 'Light Mode',
+      darkMode: 'Dark Mode',
+      systemDefault: 'System Default',
+      language: 'Language',
+      notifications: 'Notifications',
+      enableNotifications: 'Enable Notifications',
+      orderReminders: 'Order Reminders',
+      paymentReminders: 'Payment Reminders',
+      backup: 'Backup & Restore',
+      backupData: 'Backup Data',
+      restoreData: 'Restore Data',
+      lastBackup: 'Last Backup',
+      about: 'About',
+      version: 'Version',
+      privacyPolicy: 'Privacy Policy',
+      termsOfService: 'Terms of Service',
+      helpSupport: 'Help & Support',
+      rateApp: 'Rate App',
+
+      // Invoice
+      invoice: 'Invoice',
+      invoiceNumber: 'Invoice #',
+      billedTo: 'Billed To',
+      itemDescription: 'Item Description',
+      quantity: 'Quantity',
+      rate: 'Rate',
+      subtotal: 'Subtotal',
+      discount: 'Discount',
+      tax: 'Tax',
+      grandTotal: 'Grand Total',
+      thankYouNote: 'Thank you for your business!',
+      termsConditions: 'Terms & Conditions',
+
+      // Empty States
+      noData: 'No data available',
+      noResults: 'No results found',
+      tryDifferentSearch: 'Try a different search',
+      getStarted: 'Get Started',
+      
+      // Tutorial/Onboarding
+      welcome: 'Welcome',
+      welcomeMessage: 'Welcome to TailorDesk',
+      getStartedMessage: "Let's set up your tailor shop",
+      step: 'Step',
+      finish: 'Finish',
+      tutorial: 'Tutorial',
+      skipTutorial: 'Skip Tutorial',
     },
   },
   gu: {
@@ -152,6 +268,7 @@ const resources = {
       customers: 'ગ્રાહકો',
       entities: 'ટેમ્પલેટ',
       analytics: 'વિશ્લેષણ',
+      settings: 'સેટિંગ્સ',
 
       // Home Screen
       allOrders: 'બધા ઓર્ડર',
@@ -160,6 +277,9 @@ const resources = {
       newOrder: 'નવો ઓર્ડર',
       noOrders: 'કોઈ ઓર્ડર નથી',
       createFirstOrder: 'તમારો પ્રથમ ઓર્ડર બનાવો',
+      clear: 'સાફ કરો',
+      refresh: 'તાજું કરો',
+      loading: 'લોડ થઈ રહ્યું છે...',
 
       // Order Status
       status: 'સ્થિતિ',
@@ -178,6 +298,10 @@ const resources = {
       pendingAmount: 'બાકી',
       items: 'વસ્તુઓ',
       measurements: 'માપ',
+      orderNumber: 'ઓર્ડર #',
+      createdOn: 'બનાવ્યું',
+      notes: 'નોંધો',
+      addNote: 'નોંધ ઉમેરો',
 
       // Create Order
       createOrder: 'ઓર્ડર બનાવો',
@@ -196,6 +320,10 @@ const resources = {
       updatePrice: 'કિંમત અપડેટ કરો',
       enterMeasurements: 'માપ દાખલ કરો',
       usePreviousMeasurements: 'અગાઉના માપ વાપરો',
+      orderSummary: 'ઓર્ડર સારાંશ',
+      confirm: 'પુષ્ટિ કરો',
+      back: 'પાછળ',
+      next: 'આગળ',
 
       // Customer Management
       customerManagement: 'ગ્રાહક વ્યવસ્થાપન',
@@ -205,6 +333,11 @@ const resources = {
       confirmDelete: 'શું તમે ખરેખર આ ગ્રાહકને કાઢી નાખવા માંગો છો?',
       customerOrders: 'ઓર્ડર',
       customerBalance: 'બેલેન્સ',
+      noCustomers: 'કોઈ ગ્રાહક નથી',
+      addFirstCustomer: 'તમારો પ્રથમ ગ્રાહક ઉમેરો',
+      customerDetails: 'ગ્રાહક વિગતો',
+      totalOrders: 'કુલ ઓર્ડર',
+      favoriteCustomers: 'મનપસંદ ગ્રાહકો',
 
       // Entity Management
       entityManagement: 'ટેમ્પલેટ વ્યવસ્થાપન',
@@ -221,6 +354,10 @@ const resources = {
       number: 'નંબર',
       dropdown: 'ડ્રોપડાઉન',
       dropdownOptions: 'વિકલ્પો (અલ્પવિરામથી અલગ)',
+      noEntities: 'કોઈ ટેમ્પલેટ નથી',
+      createFirstEntity: 'તમારો પ્રથમ ટેમ્પલેટ બનાવો',
+      duplicateTemplate: 'ટેમ્પલેટ ડુપ્લિકેટ કરો',
+      templatePreview: 'ટેમ્પલેટ પૂર્વાવલોકન',
 
       // Khatabook
       khatabook: 'ખાતાબુક',
@@ -231,6 +368,10 @@ const resources = {
       clearBalance: 'બેલેન્સ સાફ કરો',
       totalDue: 'કુલ બાકી',
       totalPaid: 'કુલ ચૂકવેલ',
+      noPayments: 'કોઈ પેમેન્ટ ઇતિહાસ નથી',
+      recordFirstPayment: 'તમારો પ્રથમ પેમેન્ટ નોંધો',
+      remainingBalance: 'બાકી બેલેન્સ',
+      fullPayment: 'સંપૂર્ણ ચુકવણી',
 
       // Analytics
       selectPeriod: 'સમયગાળો પસંદ કરો',
@@ -242,6 +383,13 @@ const resources = {
       lastYear: 'છેલ્લા વર્ષે',
       customRange: 'કસ્ટમ રેન્જ',
       totalIncome: 'કુલ આવક',
+      totalRevenue: 'કુલ આવક',
+      ordersCompleted: 'પૂર્ણ ઓર્ડર',
+      pendingOrders: 'બાકી ઓર્ડર',
+      topCustomers: 'ટોચના ગ્રાહકો',
+      popularTemplates: 'લોકપ્રિય ટેમ્પલેટ',
+      revenueByMonth: 'મહિના દ્વારા આવક',
+      revenueByCustomer: 'ગ્રાહક દ્વારા આવક',
 
       // Common
       date: 'તારીખ',
@@ -257,6 +405,18 @@ const resources = {
       create: 'બનાવો',
       optional: 'વૈકલ્પિક',
       required: 'જરૂરી',
+      from: 'થી',
+      to: 'સુધી',
+      apply: 'લાગુ કરો',
+      reset: 'રીસેટ કરો',
+      share: 'શેર કરો',
+      export: 'નિકાસ કરો',
+      import: 'આયાત કરો',
+      done: 'થઈ ગયું',
+      skip: 'છોડો',
+      more: 'વધુ',
+      less: 'ઓછું',
+      viewAll: 'બધું જુઓ',
 
       // Messages
       savedSuccessfully: 'સફળતાપૂર્વક સાચવ્યું',
@@ -264,6 +424,12 @@ const resources = {
       updatedSuccessfully: 'સફળતાપૂર્વક અપડેટ કર્યું',
       errorOccurred: 'ભૂલ આવી',
       fillRequired: 'કૃપા કરીને જરૂરી ફીલ્ડ ભરો',
+      success: 'સફળતા',
+      error: 'ભૂલ',
+      warning: 'ચેતવણી',
+      info: 'માહિતી',
+      confirmAction: 'શું તમે ખરેખર?',
+      cannotUndo: 'આ ક્રિયા પૂર્વવત્ કરી શકાતી નથી',
 
       // Filter Options
       filterByStatus: 'સ્થિતિ અનુસાર ફિલ્ટર કરો',
@@ -273,6 +439,8 @@ const resources = {
       dueToday: 'આજે પૂર્ણ',
       dueTomorrow: 'આવતીકાલે પૂર્ણ',
       thisWeek: 'આ અઠવાડિયે',
+      applyFilters: 'ફિલ્ટર લાગુ કરો',
+      clearFilters: 'ફિલ્ટર સાફ કરો',
 
       // Actions
       markInProgress: 'ચાલુ છે એમ માર્ક કરો',
@@ -280,12 +448,76 @@ const resources = {
       markDelivered: 'ડિલિવર એમ માર્ક કરો',
       recordPayment: 'પેમેન્ટ નોંધો',
       viewDetails: 'વિગતો જુઓ',
+      editOrder: 'ઓર્ડર સુધારો',
+      deleteOrder: 'ઓર્ડર કાઢી નાખો',
+      duplicateOrder: 'ઓર્ડર ડુપ્લિકેટ કરો',
+      shareOrder: 'ઓર્ડર શેર કરો',
+      generateInvoice: 'ઇન્વોઇસ બનાવો',
+      shareViaWhatsApp: 'WhatsApp દ્વારા શેર કરો',
+      call: 'ફોન કરો',
+      sendReminder: 'રિમાઇન્ડર મોકલો',
 
       // Validation
       invalidMobile: 'અમાન્ય મોબાઇલ નંબર',
       mobileExists: 'મોબાઇલ નંબર પહેલેથી અસ્તિત્વમાં છે',
       enterValidAmount: 'માન્ય રકમ દાખલ કરો',
       selectAtLeastOne: 'ઓછામાં ઓછી એક વસ્તુ પસંદ કરો',
+      invalidDate: 'અમાન્ય તારીખ',
+      dateInPast: 'તારીખ ભૂતકાળમાં હોઈ શકે નહીં',
+      requiredField: 'આ ફીલ્ડ જરૂરી છે',
+      invalidEmail: 'અમાન્ય ઇમેઇલ સરનામું',
+      minimumAmount: 'રકમ 0 થી વધુ હોવી જોઈએ',
+      invalidInput: 'અમાન્ય ઇનપુટ',
+
+      // Settings
+      theme: 'થીમ',
+      lightMode: 'લાઇટ મોડ',
+      darkMode: 'ડાર્ક મોડ',
+      systemDefault: 'સિસ્ટમ ડિફોલ્ટ',
+      language: 'ભાષા',
+      notifications: 'સૂચનાઓ',
+      enableNotifications: 'સૂચનાઓ સક્ષમ કરો',
+      orderReminders: 'ઓર્ડર રિમાઇન્ડર',
+      paymentReminders: 'પેમેન્ટ રિમાઇન્ડર',
+      backup: 'બેકઅપ અને પુનઃસ્થાપિત',
+      backupData: 'ડેટા બેકઅપ કરો',
+      restoreData: 'ડેટા પુનઃસ્થાપિત કરો',
+      lastBackup: 'છેલ્લો બેકઅપ',
+      about: 'વિશે',
+      version: 'આવૃત્તિ',
+      privacyPolicy: 'ગોપનીયતા નીતિ',
+      termsOfService: 'સેવાની શરતો',
+      helpSupport: 'મદદ અને સપોર્ટ',
+      rateApp: 'એપ્લિકેશનને રેટ કરો',
+
+      // Invoice
+      invoice: 'ઇન્વોઇસ',
+      invoiceNumber: 'ઇન્વોઇસ #',
+      billedTo: 'બિલ કરેલ',
+      itemDescription: 'આઇટમ વર્ણન',
+      quantity: 'જથ્થો',
+      rate: 'દર',
+      subtotal: 'સબટોટલ',
+      discount: 'છૂટ',
+      tax: 'ટેક્સ',
+      grandTotal: 'ગ્રાન્ડ ટોટલ',
+      thankYouNote: 'તમારા વ્યવસાય માટે આભાર!',
+      termsConditions: 'નિયમો અને શરતો',
+
+      // Empty States
+      noData: 'કોઈ ડેટા ઉપલબ્ધ નથી',
+      noResults: 'કોઈ પરિણામ મળ્યા નથી',
+      tryDifferentSearch: 'અલગ શોધ અજમાવો',
+      getStarted: 'શરૂ કરો',
+      
+      // Tutorial/Onboarding
+      welcome: 'સ્વાગત છે',
+      welcomeMessage: 'TailorDesk માં આપનું સ્વાગત છે',
+      getStartedMessage: 'ચાલો તમારી દરજીની દુકાન સેટ કરીએ',
+      step: 'પગલું',
+      finish: 'સમાપ્ત',
+      tutorial: 'ટ્યુટોરિયલ',
+      skipTutorial: 'ટ્યુટોરિયલ છોડો',
     },
   },
 };

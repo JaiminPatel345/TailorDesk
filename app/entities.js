@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Modal,
@@ -9,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import {entityService} from '../services/database';
 import Button from '../components/Button';
@@ -23,14 +25,17 @@ export default function EntitiesScreen() {
   const [editingEntity, setEditingEntity] = useState(null);
   const [formData, setFormData] = useState({name: '', defaultPrice: ''});
   const [fields, setFields] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     loadEntities();
   }, []);
 
   const loadEntities = async () => {
+    setLoading(true);
     const data = await entityService.getAll();
     setEntities(data);
+    setLoading(false);
   };
 
   const handleSave = async () => {
@@ -86,7 +91,7 @@ export default function EntitiesScreen() {
   };
 
   return (
-      <View style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
             <Text style={styles.screenTitle}>{t('templates')}</Text>
             <TouchableOpacity 
@@ -100,11 +105,17 @@ export default function EntitiesScreen() {
             </TouchableOpacity>
         </View>
 
-        <FlatList
-            data={entities}
-            keyExtractor={item => item.id.toString()}
-            contentContainerStyle={{padding: theme.spacing.md}}
-            renderItem={({item}) => (
+        {loading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={theme.colors.primary} />
+              <Text style={styles.loadingText}>{t('loading')}</Text>
+            </View>
+        ) : (
+            <FlatList
+                data={entities}
+                keyExtractor={item => item.id.toString()}
+                contentContainerStyle={{padding: theme.spacing.md}}
+                renderItem={({item}) => (
                 <View style={styles.card}>
                   <View style={styles.cardHeader}>
                     <Text style={styles.name}>{item.name}</Text>
@@ -146,8 +157,9 @@ export default function EntitiesScreen() {
                     </TouchableOpacity>
                   </View>
                 </View>
-            )}
-        />
+                )}
+            />
+        )}
 
         <Modal visible={modalVisible} animationType="slide" presentationStyle="pageSheet">
             <View style={styles.modalContainer}>
@@ -234,7 +246,7 @@ export default function EntitiesScreen() {
                 </View>
             </View>
         </Modal>
-      </View>
+      </SafeAreaView>
   );
 }
 
@@ -288,6 +300,17 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
       padding: theme.spacing.xs,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: theme.spacing.xl * 3,
+  },
+  loadingText: {
+    marginTop: theme.spacing.md,
+    fontSize: theme.fontSize.md,
+    color: theme.colors.textSecondary,
   },
   
   // Modal Styles
