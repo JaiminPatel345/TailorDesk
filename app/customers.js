@@ -61,11 +61,34 @@ export default function CustomersScreen() {
   );
 
   const loadCustomers = async () => {
-    setLoading(true);
-    const data = await customerService.getAll();
-    setCustomers(data);
-    setFilteredCustomers(data);
-    setLoading(false);
+    try {
+      setLoading(true);
+      // Add a small delay to ensure database is ready
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const data = await customerService.getAll();
+      setCustomers(data);
+      setFilteredCustomers(data);
+    } catch (error) {
+      console.error('Error loading customers:', error);
+      // Retry once after a delay if database not ready
+      if (error.message?.includes('Database not initialized')) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        try {
+          const data = await customerService.getAll();
+          setCustomers(data);
+          setFilteredCustomers(data);
+        } catch (retryError) {
+          console.error('Retry failed:', retryError);
+          setCustomers([]);
+          setFilteredCustomers([]);
+        }
+      } else {
+        setCustomers([]);
+        setFilteredCustomers([]);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const onRefresh = useCallback(async () => {

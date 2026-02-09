@@ -4,7 +4,9 @@ let db = null;
 
 export const initDatabase = async () => {
   try {
-    db = await SQLite.openDatabaseAsync('tailormanager.db');
+    db = await SQLite.openDatabaseAsync('tailormanager.db', {
+      useNewConnection: true
+    });
 
     // Enable foreign keys
     await db.execAsync('PRAGMA foreign_keys = ON;');
