@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {paymentService} from '../services/database';
+import {formatPrice} from '../utils/formatPrice';
 import theme from '../constants/theme';
 import {
   endOfMonth,
@@ -144,7 +145,7 @@ export default function AnalyticsScreen() {
           
           <View style={styles.incomeCard}>
             <Text style={styles.incomeLabel}>{t('totalIncome')}</Text>
-            <Text style={styles.incomeValue}>₹{income.toFixed(2)}</Text>
+            <Text style={styles.incomeValue}>₹{formatPrice(income)}</Text>
           </View>
 
           <View style={styles.chartContainer}>
@@ -190,12 +191,31 @@ export default function AnalyticsScreen() {
             />
 
             <Button
-                title="Generate Dummy Data"
+                title="Generate Sample Templates"
                 variant="outline"
                 onPress={async () => {
-                  await seedDatabase();
-                  loadAnalytics();
-                  alert('Data Generated!');
+                  try {
+                    const {entityService} = await import('../services/database');
+                    
+                    // Sample templates for tailoring
+                    const templates = [
+                      {name: 'Shirt', defaultPrice: 500, fields: [{name: 'Collar', type: 'text'}, {name: 'Sleeve Length', type: 'number'}, {name: 'Chest', type: 'number'}]},
+                      {name: 'Pant', defaultPrice: 400, fields: [{name: 'Waist', type: 'number'}, {name: 'Length', type: 'number'}, {name: 'Hip', type: 'number'}]},
+                      {name: 'Kurta', defaultPrice: 600, fields: [{name: 'Length', type: 'number'}, {name: 'Shoulder', type: 'number'}, {name: 'Chest', type: 'number'}]},
+                    ];
+                    
+                    for (const template of templates) {
+                      try {
+                        await entityService.create(template.name, template.defaultPrice, template.fields);
+                      } catch (e) {
+                        // Already exists, skip
+                      }
+                    }
+                    
+                    alert('Sample templates generated!');
+                  } catch (error) {
+                    alert('Error generating templates');
+                  }
                 }}
             />
           </View>

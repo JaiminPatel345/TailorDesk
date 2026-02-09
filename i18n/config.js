@@ -43,6 +43,8 @@ const resources = {
       createdOn: 'Created On',
       notes: 'Notes',
       addNote: 'Add Note',
+      expectedTime: 'Expected Time',
+      specificTime: 'Specific Time',
 
       // Create Order
       createOrder: 'Create Order',
@@ -303,6 +305,8 @@ const resources = {
       createdOn: 'બનાવ્યું',
       notes: 'નોંધો',
       addNote: 'નોંધ ઉમેરો',
+      expectedTime: 'અપેક્ષિત સમય',
+      specificTime: 'ચોક્કસ સમય',
 
       // Create Order
       createOrder: 'ઓર્ડર બનાવો',

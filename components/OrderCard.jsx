@@ -125,7 +125,7 @@ export default function OrderCard({order, onPress}) {
                   fontWeight: theme.fontWeight.bold,
                   fontSize: theme.fontSize.sm,
                 }}>
-                  ₹{order.pending_amount?.toFixed(2)} {t('pendingAmount')}
+                  ₹{formatPrice(order.pending_amount)} {t('pendingAmount')}
                 </Text>
             )}
           </View>

@@ -84,12 +84,20 @@ export default function OrderCard({ order, onPress }) {
         <View style={styles.footer}>
           <View style={styles.priceSection}>
             <Text style={styles.totalLabel}>{t('totalAmount')}: </Text>
-            <Text style={styles.totalAmount}>₹{order.total_price?.toFixed(2) || '0.00'}</Text>
+            <Text style={styles.totalAmount}>
+              ₹{(typeof order.total_price === 'number' && !isNaN(order.total_price)) 
+                  ? order.total_price.toFixed(2) 
+                  : (parseFloat(order.total_price) || 0).toFixed(2)}
+            </Text>
           </View>
           {order.pending_amount > 0 && (
             <View style={styles.pendingSection}>
               <Text style={styles.pendingLabel}>{t('pendingAmount')}: </Text>
-              <Text style={styles.pendingAmount}>₹{order.pending_amount?.toFixed(2) || '0.00'}</Text>
+              <Text style={styles.pendingAmount}>
+                ₹{(typeof order.pending_amount === 'number' && !isNaN(order.pending_amount)) 
+                    ? order.pending_amount.toFixed(2) 
+                    : (parseFloat(order.pending_amount) || 0).toFixed(2)}
+              </Text>
             </View>
           )}
         </View>

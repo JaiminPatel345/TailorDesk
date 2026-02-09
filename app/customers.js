@@ -11,6 +11,7 @@ import {
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
+import {formatPrice} from '../utils/formatPrice';
 import {
   FAB,
   Portal,
@@ -263,7 +264,7 @@ export default function CustomersScreen() {
             <View style={styles.statItem}>
               <Text style={styles.statLabel}>{t('customerBalance')}</Text>
               <Text style={[styles.statValue, {color: getBalanceColor(item.pending_amount || 0)}]}>
-                ₹{Math.abs(item.pending_amount || 0).toFixed(2)}
+                ₹{formatPrice(Math.abs(item.pending_amount || 0))}
               </Text>
             </View>
           </View>
@@ -427,7 +428,7 @@ export default function CustomersScreen() {
                   <Card.Content>
                     <Text style={styles.customerInfoName}>{selectedCustomer.name}</Text>
                     <Text style={styles.customerInfoBalance}>
-                      {t('pendingAmount')}: ₹{selectedCustomer.pending_amount?.toFixed(2) || '0.00'}
+                      {t('pendingAmount')}: ₹{formatPrice(selectedCustomer.pending_amount || 0)}
                     </Text>
                   </Card.Content>
                 </Card>

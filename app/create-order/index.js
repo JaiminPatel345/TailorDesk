@@ -6,10 +6,12 @@ import {
   Text,
   View,
   FlatList,
+  TouchableOpacity,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
+import {formatPrice} from '../../utils/formatPrice';
 import {
   Portal,
   Modal,
@@ -56,6 +58,13 @@ export default function CreateOrderScreen() {
   const [expectedDate, setExpectedDate] = useState('');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [dateObject, setDateObject] = useState(new Date());
+  
+  // Time selection
+  const [timeMode, setTimeMode] = useState(''); // 'approx' or 'specific' or ''
+  const [approxTime, setApproxTime] = useState(''); // 'morning', 'afternoon', 'evening', 'night'
+  const [specificTime, setSpecificTime] = useState('');
+  const [showTimePicker, setShowTimePicker] = useState(false);
+  const [timeObject, setTimeObject] = useState(new Date());
   const [orderItems, setOrderItems] = useState([]);
 
   // Entity/Item selection
@@ -200,6 +209,14 @@ export default function CreateOrderScreen() {
     }
   };
 
+  const handleTimeChange = (event, selectedTime) => {
+    setShowTimePicker(false);
+    if (selectedTime) {
+      setTimeObject(selectedTime);
+      setSpecificTime(format(selectedTime, 'hh:mm a'));
+    }
+  };
+
   const handleCreateOrder = async () => {
     if (!selectedCustomer) {
       Alert.alert(t('error'), t('selectCustomer'));
@@ -225,7 +242,6 @@ export default function CreateOrderScreen() {
 
       const orderId = await orderService.create(
           selectedCustomer.id,
-          orderItems,
           totalPrice,
           dbDate
       );
@@ -330,6 +346,8 @@ export default function CreateOrderScreen() {
                             />
                         )}
                         ItemSeparatorComponent={() => <Divider />}
+                        scrollEnabled={false}
+                        style={{maxHeight: 300}}
                     />
                   </Card>
               )}
@@ -346,18 +364,21 @@ export default function CreateOrderScreen() {
 
         {selectedCustomer && (
             <>
-              <Input
-                  label={t('expectedDate')}
-                  value={expectedDate}
-                  placeholder={t('expectedDate')}
-                  editable={false}
-                  right={
-                    <IconButton
-                        icon="calendar"
-                        onPress={() => setShowDatePicker(true)}
-                    />
-                  }
-              />
+              <TouchableOpacity onPress={() => setShowDatePicker(true)} activeOpacity={0.7}>
+                <Input
+                    label={t('expectedDate')}
+                    value={expectedDate}
+                    placeholder={t('expectedDate')}
+                    editable={false}
+                    pointerEvents="none"
+                    right={
+                      <IconButton
+                          icon="calendar"
+                          onPress={() => setShowDatePicker(true)}
+                      />
+                    }
+                />
+              </TouchableOpacity>
 
               {showDatePicker && (
                   <DateTimePicker
@@ -367,6 +388,87 @@ export default function CreateOrderScreen() {
                       minimumDate={new Date()}
                       onChange={handleDateChange}
                   />
+              )}
+              
+              {/* Time Selection (Optional) */}
+              <Text style={styles.sectionTitle}>{t('expectedTime')} ({t('optional')})</Text>
+              
+              {/* Time Mode Selector */}
+              <View style={styles.timeModeContainer}>
+                <TouchableOpacity
+                    style={[styles.timeModeButton, timeMode === '' && styles.timeModeActive]}
+                    onPress={() => {
+                      setTimeMode('');
+                      setApproxTime('');
+                      setSpecificTime('');
+                    }}
+                >
+                  <Text style={[styles.timeModeText, timeMode === '' && styles.timeModeTextActive]}>None</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={[styles.timeModeButton, timeMode === 'approx' && styles.timeModeActive]}
+                    onPress={() => {
+                      setTimeMode('approx');
+                      setSpecificTime('');
+                    }}
+                >
+                  <Text style={[styles.timeModeText, timeMode === 'approx' && styles.timeModeTextActive]}>Approx</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={[styles.timeModeButton, timeMode === 'specific' && styles.timeModeActive]}
+                    onPress={() => {
+                      setTimeMode('specific');
+                      setApproxTime('');
+                    }}
+                >
+                  <Text style={[styles.timeModeText, timeMode === 'specific' && styles.timeModeTextActive]}>Specific</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Approx Time Options */}
+              {timeMode === 'approx' && (
+                  <View style={styles.approxTimeContainer}>
+                    {['morning', 'afternoon', 'evening', 'night'].map((slot) => (
+                        <Chip
+                            key={slot}
+                            selected={approxTime === slot}
+                            onPress={() => setApproxTime(slot)}
+                            style={styles.timeChip}
+                            mode={approxTime === slot ? 'flat' : 'outlined'}
+                        >
+                          {slot.charAt(0).toUpperCase() + slot.slice(1)}
+                        </Chip>
+                    ))}
+                  </View>
+              )}
+
+              {/* Specific Time Picker */}
+              {timeMode === 'specific' && (
+                  <>
+                    <TouchableOpacity onPress={() => setShowTimePicker(true)} activeOpacity={0.7}>
+                      <Input
+                          label={t('specificTime')}
+                          value={specificTime}
+                          placeholder="Select time"
+                          editable={false}
+                          pointerEvents="none"
+                          right={
+                            <IconButton
+                                icon="clock-outline"
+                                onPress={() => setShowTimePicker(true)}
+                            />
+                          }
+                      />
+                    </TouchableOpacity>
+                    {showTimePicker && (
+                        <DateTimePicker
+                            value={timeObject}
+                            mode="time"
+                            display="default"
+                            onChange={handleTimeChange}
+                        />
+                    )}
+                  </>
               )}
             </>
         )}
@@ -386,7 +488,7 @@ export default function CreateOrderScreen() {
                       <View style={styles.itemHeader}>
                         <View style={{flex: 1}}>
                           <Text style={styles.itemName}>{item.entityName}</Text>
-                          <Text style={styles.itemPrice}>₹{item.price.toFixed(2)}</Text>
+                          <Text style={styles.itemPrice}>₹{formatPrice(item.price)}</Text>
                         </View>
                         <IconButton
                             icon="delete"
@@ -437,7 +539,7 @@ export default function CreateOrderScreen() {
             </View>
             <View style={styles.summaryRow}>
               <Text style={styles.totalLabel}>{t('totalAmount')}:</Text>
-              <Text style={styles.totalValue}>₹{calculateTotal().toFixed(2)}</Text>
+              <Text style={styles.totalValue}>₹{formatPrice(calculateTotal())}</Text>
             </View>
           </Card.Content>
         </Card>
@@ -447,7 +549,7 @@ export default function CreateOrderScreen() {
             <Card key={index} style={styles.itemCard}>
               <Card.Content>
                 <Text style={styles.itemName}>{item.entityName}</Text>
-                <Text style={styles.itemPrice}>₹{item.price.toFixed(2)}</Text>
+                <Text style={styles.itemPrice}>₹{formatPrice(item.price)}</Text>
               </Card.Content>
             </Card>
         ))}
@@ -810,5 +912,52 @@ const styles = StyleSheet.create({
   modalActions: {
     flexDirection: 'row',
     marginTop: theme.spacing.md,
+  },
+  searchbar: {
+    marginBottom: theme.spacing.md,
+  },
+  timeModeContainer: {
+    flexDirection: 'row',
+    marginBottom: theme.spacing.md,
+    gap: theme.spacing.sm,
+  },
+  timeModeButton: {
+    flex: 1,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.borderRadius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+    alignItems: 'center',
+  },
+  timeModeActive: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  timeModeText: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.text,
+    fontWeight: theme.fontWeight.medium,
+  },
+  timeModeTextActive: {
+    color: '#FFFFFF',
+    fontWeight: theme.fontWeight.bold,
+  },
+  approxTimeContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.md,
+  },
+  timeChip: {
+    marginRight: 0,
+  },
+  sectionTitle: {
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fontWeight.semibold,
+    color: theme.colors.text,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
 });

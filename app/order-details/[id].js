@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import {useLocalSearchParams, useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
+import {formatPrice} from '../../utils/formatPrice';
 import {Portal, Modal, IconButton, Divider, Chip} from 'react-native-paper';
 import {format} from 'date-fns';
 
@@ -57,7 +58,7 @@ export default function OrderDetailsScreen() {
 
   const openPaymentModal = () => {
     const pending = order.total_price - (order.paid_amount || 0);
-    setPaymentAmount(pending.toFixed(2)); // Auto-fill with pending amount
+    setPaymentAmount(formatPrice(pending)); // Auto-fill with pending amount
     setPaymentNote('');
     setPaymentModalVisible(true);
   };
@@ -77,7 +78,7 @@ export default function OrderDetailsScreen() {
       }
 
       if (amount > pending) {
-        Alert.alert(t('error'), `${t('amount')} cannot exceed pending amount (₹${pending.toFixed(2)})`);
+        Alert.alert(t('error'), `${t('amount')} cannot exceed pending amount (₹${formatPrice(pending)})`);
         return;
       }
 
@@ -157,7 +158,7 @@ export default function OrderDetailsScreen() {
                 <View key={index} style={styles.itemCard}>
                   <View style={styles.itemHeader}>
                     <Text style={styles.itemName}>{item.entity_name}</Text>
-                    <Text style={styles.itemPrice}>₹{item.price.toFixed(2)}</Text>
+                    <Text style={styles.itemPrice}>₹{formatPrice(item.price)}</Text>
                   </View>
                   {item.measurements && Object.keys(item.measurements).length > 0 && (
                       <View style={styles.measurements}>
@@ -190,20 +191,20 @@ export default function OrderDetailsScreen() {
 
             <View style={styles.infoRow}>
               <Text style={styles.label}>{t('totalAmount')}:</Text>
-              <Text style={styles.valuePrice}>₹{order.total_price.toFixed(2)}</Text>
+              <Text style={styles.valuePrice}>₹{formatPrice(order.total_price)}</Text>
             </View>
 
             <View style={styles.infoRow}>
               <Text style={styles.label}>{t('paidAmount')}:</Text>
               <Text style={styles.valueSuccess}>
-                ₹{(order.paid_amount || 0).toFixed(2)}
+                ₹{formatPrice(order.paid_amount || 0)}
               </Text>
             </View>
 
             {pendingAmount > 0 && (
                 <View style={styles.infoRow}>
                   <Text style={styles.label}>{t('pendingAmount')}:</Text>
-                  <Text style={styles.valueWarning}>₹{pendingAmount.toFixed(2)}</Text>
+                  <Text style={styles.valueWarning}>₹{formatPrice(pendingAmount)}</Text>
                 </View>
             )}
           </View>
@@ -245,7 +246,7 @@ export default function OrderDetailsScreen() {
 
                 {pendingAmount > 0 && (
                     <Button
-                        title={`${t('recordPayment')} (₹${pendingAmount.toFixed(2)})`}
+                        title={`${t('recordPayment')} (₹${formatPrice(pendingAmount)})`}
                         onPress={openPaymentModal}
                         mode="contained"
                         buttonColor={theme.colors.success}
@@ -275,7 +276,7 @@ export default function OrderDetailsScreen() {
                     value={paymentAmount}
                     onChangeText={setPaymentAmount}
                     keyboardType="numeric"
-                    placeholder={`Max: ₹${pendingAmount.toFixed(2)}`}
+                    placeholder={`Max: ₹${formatPrice(pendingAmount)}`}
                     required
                 />
 
