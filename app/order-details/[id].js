@@ -9,7 +9,6 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
 import {useLocalSearchParams, useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
 import {Portal, Modal, IconButton, Divider, Chip} from 'react-native-paper';
@@ -111,18 +110,18 @@ export default function OrderDetailsScreen() {
 
   if (loading) {
     return (
-        <SafeAreaView style={styles.loading} edges={['top']}>
+        <View style={styles.loading}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
           <Text style={styles.loadingText}>{t('loading')}</Text>
-        </SafeAreaView>
+        </View>
     );
   }
 
   if (!order) {
     return (
-        <SafeAreaView style={styles.loading} edges={['top']}>
+        <View style={styles.loading}>
           <Text>{t('orderNotFound')}</Text>
-        </SafeAreaView>
+        </View>
     );
   }
 
@@ -136,17 +135,7 @@ export default function OrderDetailsScreen() {
     pendingAmount > 0;
 
   return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.header}>
-          <IconButton
-              icon="arrow-left"
-              size={24}
-              onPress={() => router.back()}
-          />
-          <Text style={styles.headerTitle}>{t('orderDetails')}</Text>
-          <View style={{width: 40}} />
-        </View>
-
+      <View style={styles.container}>
         <ScrollView style={styles.scrollView}>
           {/* Customer Info */}
           <View style={styles.customerSection}>
@@ -319,7 +308,7 @@ export default function OrderDetailsScreen() {
             </TouchableWithoutFeedback>
           </Modal>
         </Portal>
-      </SafeAreaView>
+      </View>
   );
 }
 
@@ -337,21 +326,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  headerTitle: {
-    fontSize: theme.fontSize.xl,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.text,
   },
   scrollView: {
     flex: 1,

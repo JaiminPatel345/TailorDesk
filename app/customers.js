@@ -336,7 +336,7 @@ export default function CustomersScreen() {
             style={styles.fab}
             onPress={openAddModal}
             label={t('addCustomer')}
-            labelStyle={{color: '#FFFFFF'}}
+            color="#FFFFFF"
         />
 
         {/* Add/Edit Customer Modal */}

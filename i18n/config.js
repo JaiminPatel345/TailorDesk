@@ -83,6 +83,7 @@ const resources = {
       // Entity Management
       entityManagement: 'Template Management',
       addEntity: 'Add Template',
+      addTemplate: 'Add Template',
       editEntity: 'Edit Template',
       deleteEntity: 'Delete Template',
       entityName: 'Template Name',
@@ -342,6 +343,7 @@ const resources = {
       // Entity Management
       entityManagement: 'ટેમ્પલેટ વ્યવસ્થાપન',
       addEntity: 'ટેમ્પલેટ ઉમેરો',
+      addTemplate: 'ટેમ્પલેટ ઉમેરો',
       editEntity: 'ટેમ્પલેટ સુધારો',
       deleteEntity: 'ટેમ્પલેટ કાઢી નાખો',
       entityName: 'ટેમ્પલેટનું નામ',

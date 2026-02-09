@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
+import {FAB} from 'react-native-paper';
 import {entityService} from '../services/database';
 import Button from '../components/Button';
 import Input from '../components/Input';
@@ -94,15 +95,6 @@ export default function EntitiesScreen() {
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
             <Text style={styles.screenTitle}>{t('templates')}</Text>
-            <TouchableOpacity 
-                style={styles.addButton}
-                onPress={() => {
-                    resetForm();
-                    setModalVisible(true);
-                }}
-            >
-                <Ionicons name="add" size={24} color="#FFF" />
-            </TouchableOpacity>
         </View>
 
         {loading ? (
@@ -246,6 +238,17 @@ export default function EntitiesScreen() {
                 </View>
             </View>
         </Modal>
+
+        <FAB
+            icon="plus"
+            style={styles.fab}
+            onPress={() => {
+                resetForm();
+                setModalVisible(true);
+            }}
+            label={t('addTemplate')}
+            color="#FFFFFF"
+        />
       </SafeAreaView>
   );
 }
@@ -266,10 +269,12 @@ const styles = StyleSheet.create({
       fontWeight: theme.fontWeight.bold,
       color: theme.colors.text,
   },
-  addButton: {
-      backgroundColor: theme.colors.primary,
-      padding: theme.spacing.sm,
-      borderRadius: theme.borderRadius.full,
+  fab: {
+    position: 'absolute',
+    margin: theme.spacing.md,
+    right: 0,
+    bottom: 0,
+    backgroundColor: theme.colors.primary,
   },
   card: {
     backgroundColor: theme.colors.surface,

@@ -303,7 +303,7 @@ export default function HomeScreen() {
             style={styles.fab}
             onPress={() => router.push('/create-order')}
             label={t('newOrder')}
-            labelStyle={{color: '#FFFFFF'}}
+            color="#FFFFFF"
         />
 
         {renderFilterModal()}

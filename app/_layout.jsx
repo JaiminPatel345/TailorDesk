@@ -109,14 +109,16 @@ function RootLayout() {
             name="create-order/index"
             options={{
               href: null,
-              title: t('createOrder'),
+              headerShown: true,
+              title: 'Create Order',
             }}
         />
         <Tabs.Screen
             name="order-details/[id]"
             options={{
               href: null,
-              title: t('orderDetails'),
+              headerShown: true,
+              title: 'Order Details',
             }}
         />
       </Tabs>

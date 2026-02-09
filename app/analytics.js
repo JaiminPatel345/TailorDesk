@@ -155,6 +155,7 @@ export default function AnalyticsScreen() {
                     width={Dimensions.get('window').width - 32}
                     height={220}
                     yAxisLabel="₹"
+                    fromZero={true}
                     chartConfig={{
                       backgroundColor: theme.colors.surface,
                       backgroundGradientFrom: theme.colors.surface,
