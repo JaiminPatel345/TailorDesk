@@ -1,13 +1,23 @@
 import React, {useEffect, useState} from 'react';
-import {Alert, Modal, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Keyboard,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableWithoutFeedback,
+  View,
+} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {useLocalSearchParams, useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
-import {orderService, paymentService} from '../../services/database';
-import Button from '../../components/Button';
-import Input from '../../components/Input';
-import theme from '../../constants/theme';
+import {Portal, Modal, IconButton, Divider, Chip} from 'react-native-paper';
 import {format} from 'date-fns';
 
+import {orderService, paymentService} from '../../services/database';
+import {Button, Input} from '../../components/paper';
+import theme from '../../constants/theme';
 import {useDispatch} from 'react-redux';
 import {updateOrderStatus} from '../../store/slices/ordersSlice';
 
@@ -16,7 +26,9 @@ export default function OrderDetailsScreen() {
   const router = useRouter();
   const {id} = useLocalSearchParams();
   const {t} = useTranslation();
+  
   const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
@@ -26,8 +38,10 @@ export default function OrderDetailsScreen() {
   }, [id]);
 
   const loadOrder = async () => {
+    setLoading(true);
     const data = await orderService.getById(parseInt(id));
     setOrder(data);
+    setLoading(false);
   };
 
   const handleStatusUpdate = async (newStatus) => {
@@ -36,208 +50,276 @@ export default function OrderDetailsScreen() {
         id: order.id,
         status: newStatus,
       })).unwrap();
-      loadOrder(); // Refresh local data
+      loadOrder();
     } catch (error) {
       Alert.alert(t('error'), error.message);
     }
   };
 
-  const handleFullPayment = async () => {
+  const openPaymentModal = () => {
     const pending = order.total_price - (order.paid_amount || 0);
-    if (pending <= 0) return;
-
-    try {
-      await paymentService.addPayment(order.customer_id,
-          pending,
-          'Full Payment',
-          order.id,
-      );
-      
-      // Auto-mark as delivered if not already
-      if (order.status !== 'delivered') {
-         await dispatch(updateOrderStatus({
-            id: order.id,
-            status: 'delivered',
-         })).unwrap();
-      }
-
-      loadOrder();
-    } catch (error) {
-      Alert.alert(t('error'), error.message);
-    }
+    setPaymentAmount(pending.toFixed(2)); // Auto-fill with pending amount
+    setPaymentNote('');
+    setPaymentModalVisible(true);
   };
 
   const handlePayment = async () => {
-    const amount = parseFloat(paymentAmount);
-    if (!amount || amount <= 0) {
-      Alert.alert(t('error'), t('enterValidAmount'));
-      return;
-    }
+    // Dismiss keyboard first
+    Keyboard.dismiss();
+    
+    // Small delay to ensure keyboard is dismissed before processing
+    setTimeout(async () => {
+      const amount = parseFloat(paymentAmount);
+      const pending = order.total_price - (order.paid_amount || 0);
+      
+      if (!amount || amount <= 0) {
+        Alert.alert(t('error'), t('enterValidAmount'));
+        return;
+      }
 
-    try {
-      await paymentService.addPayment(order.customer_id,
-          amount,
-          paymentNote,
-          order.id,
-      );
-      setPaymentModalVisible(false);
-      setPaymentAmount('');
-      setPaymentNote('');
-      loadOrder();
-      Alert.alert(t('success'), t('savedSuccessfully'));
-    } catch (error) {
-      Alert.alert(t('error'), error.message);
-    }
+      if (amount > pending) {
+        Alert.alert(t('error'), `${t('amount')} cannot exceed pending amount (₹${pending.toFixed(2)})`);
+        return;
+      }
+
+      try {
+        await paymentService.addPayment(
+            order.customer_id,
+            amount,
+            paymentNote || 'Payment',
+            order.id
+        );
+
+        // Auto-mark as delivered if full payment
+        if (amount === pending && order.status !== 'delivered') {
+          await dispatch(updateOrderStatus({
+            id: order.id,
+            status: 'delivered',
+          })).unwrap();
+        }
+
+        setPaymentModalVisible(false);
+        setPaymentAmount('');
+        setPaymentNote('');
+        loadOrder();
+        Alert.alert(t('success'), t('savedSuccessfully'));
+      } catch (error) {
+        Alert.alert(t('error'), error.message);
+      }
+    }, 100);
   };
 
+  if (loading) {
+    return (
+        <SafeAreaView style={styles.loading} edges={['top']}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={styles.loadingText}>{t('loading')}</Text>
+        </SafeAreaView>
+    );
+  }
+
   if (!order) {
-    return <View style={styles.loading}><Text>Loading...</Text></View>;
+    return (
+        <SafeAreaView style={styles.loading} edges={['top']}>
+          <Text>{t('orderNotFound')}</Text>
+        </SafeAreaView>
+    );
   }
 
   const pendingAmount = order.total_price - (order.paid_amount || 0);
+  
+  // Check if there are any actions available
+  const hasActions = 
+    order.status === 'new' ||
+    order.status === 'in_progress' ||
+    order.status === 'completed' ||
+    pendingAmount > 0;
 
   return (
-      <ScrollView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
-          <Text style={styles.customerName}>{order.customer_name}</Text>
-          <Text style={styles.mobile}>{order.customer_mobile}</Text>
-          <View style={[
-            styles.statusBadge,
-            {backgroundColor: getStatusColor(order.status)},
-          ]}>
-            <Text style={styles.statusText}>{t(order.status.replace('_',
-                '',
-            ))}</Text>
-          </View>
+          <IconButton
+              icon="arrow-left"
+              size={24}
+              onPress={() => router.back()}
+          />
+          <Text style={styles.headerTitle}>{t('orderDetails')}</Text>
+          <View style={{width: 40}} />
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('items')}</Text>
-          {order.items.map((item, index) => (
-              <View key={index} style={styles.itemCard}>
-                <Text style={styles.itemName}>{item.entity_name}</Text>
-                <Text style={styles.itemPrice}>₹{item.price.toFixed(2)}</Text>
-                {item.measurements && Object.keys(item.measurements).length >
-                    0 && (
-                        <View style={styles.measurements}>
-                          <Text style={styles.measurementsTitle}>{t(
-                              'measurements')}:</Text>
-                          {Object.entries(item.measurements).
-                              map(([key, value]) => (
-                                  <Text key={key}
-                                        style={styles.measurementText}>
-                                    {key}: {value}
-                                  </Text>
-                              ))}
-                        </View>
-                    )}
-              </View>
-          ))}
-        </View>
-
-        <View style={styles.section}>
-          <View style={styles.infoRow}>
-            <Text style={styles.label}>{t('expectedDate')}:</Text>
-            <Text style={styles.value}>
-              {order.expected_date ? format(new Date(order.expected_date),
-                  'dd-MM-yyyy',
-              ) : '-'}
-            </Text>
+        <ScrollView style={styles.scrollView}>
+          {/* Customer Info */}
+          <View style={styles.customerSection}>
+            <Text style={styles.customerName}>{order.customer_name}</Text>
+            <Text style={styles.mobile}>{order.customer_mobile}</Text>
+            <Chip
+                mode="flat"
+                style={[styles.statusChip, {backgroundColor: getStatusColor(order.status)}]}
+                textStyle={styles.statusText}
+            >
+              {t(order.status.replace('_', ''))}
+            </Chip>
           </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.label}>{t('totalAmount')}:</Text>
-            <Text
-                style={styles.valuePrice}>₹{order.total_price.toFixed(2)}</Text>
+
+          {/* Items Section */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{t('items')}</Text>
+            {order.items.map((item, index) => (
+                <View key={index} style={styles.itemCard}>
+                  <View style={styles.itemHeader}>
+                    <Text style={styles.itemName}>{item.entity_name}</Text>
+                    <Text style={styles.itemPrice}>₹{item.price.toFixed(2)}</Text>
+                  </View>
+                  {item.measurements && Object.keys(item.measurements).length > 0 && (
+                      <View style={styles.measurements}>
+                        <Text style={styles.measurementsTitle}>{t('measurements')}:</Text>
+                        {Object.entries(item.measurements).map(([key, value]) => (
+                            <Text key={key} style={styles.measurementText}>
+                              • {key}: {value}
+                            </Text>
+                        ))}
+                      </View>
+                  )}
+                </View>
+            ))}
           </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.label}>{t('paidAmount')}:</Text>
-            <Text style={styles.valueSuccess}>₹{(order.paid_amount ||
-                0).toFixed(2)}</Text>
-          </View>
-          {pendingAmount > 0 && (
-              <View style={styles.infoRow}>
-                <Text style={styles.label}>{t('pendingAmount')}:</Text>
-                <Text
-                    style={styles.valueWarning}>₹{pendingAmount.toFixed(2)}</Text>
-              </View>
-          )}
-        </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('actions')}</Text>
-
-          {order.status === 'new' && (
-              <Button
-                  title={t('markInProgress')}
-                  onPress={() => handleStatusUpdate('in_progress')}
-                  style={styles.actionButton}
-              />
-          )}
-
-          {order.status === 'in_progress' && (
-              <Button
-                  title={t('markCompleted')}
-                  onPress={() => handleStatusUpdate('completed')}
-                  style={[styles.actionButton, {backgroundColor: theme.colors.statusCompleted}]}
-              />
-          )}
-
-          {order.status === 'completed' && (
-              <Button
-                  title={t('markDelivered')}
-                  onPress={() => handleStatusUpdate('delivered')}
-                  style={[styles.actionButton, {backgroundColor: theme.colors.statusDelivered}]}
-              />
-          )}
-
-          {pendingAmount > 0 && (
-              <>
-                <Button
-                    title={t('recordPayment')}
-                    onPress={() => setPaymentModalVisible(true)}
-                    variant="warning"
-                    style={styles.actionButton}
-                />
-                <Button
-                    title={`${t('fullPayment')} (₹${pendingAmount.toFixed(2)})`}
-                    onPress={handleFullPayment}
-                    variant="primary"
-                    style={styles.actionButton}
-                />
-              </>
-          )}
-        </View>
-
-        <Modal visible={paymentModalVisible} animationType="slide" transparent>
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>{t('recordPayment')}</Text>
-              <Input
-                  label={t('amount')}
-                  value={paymentAmount}
-                  onChangeText={setPaymentAmount}
-                  keyboardType="numeric"
-                  placeholder={`Max: ₹${pendingAmount.toFixed(2)}`}
-                  required
-              />
-              <Input
-                  label={t('note')}
-                  value={paymentNote}
-                  onChangeText={setPaymentNote}
-                  multiline
-              />
-              <View style={styles.modalActions}>
-                <Button
-                    title={t('cancel')}
-                    variant="outline"
-                    onPress={() => setPaymentModalVisible(false)}
-                />
-                <Button title={t('save')} onPress={handlePayment}/>
-              </View>
+          {/* Order Info Section */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{t('orderInformation')}</Text>
+            
+            <View style={styles.infoRow}>
+              <Text style={styles.label}>{t('expectedDate')}:</Text>
+              <Text style={styles.value}>
+                {order.expected_date
+                    ? format(new Date(order.expected_date), 'dd MMM yyyy')
+                    : '-'}
+              </Text>
             </View>
+
+            <Divider style={styles.divider} />
+
+            <View style={styles.infoRow}>
+              <Text style={styles.label}>{t('totalAmount')}:</Text>
+              <Text style={styles.valuePrice}>₹{order.total_price.toFixed(2)}</Text>
+            </View>
+
+            <View style={styles.infoRow}>
+              <Text style={styles.label}>{t('paidAmount')}:</Text>
+              <Text style={styles.valueSuccess}>
+                ₹{(order.paid_amount || 0).toFixed(2)}
+              </Text>
+            </View>
+
+            {pendingAmount > 0 && (
+                <View style={styles.infoRow}>
+                  <Text style={styles.label}>{t('pendingAmount')}:</Text>
+                  <Text style={styles.valueWarning}>₹{pendingAmount.toFixed(2)}</Text>
+                </View>
+            )}
           </View>
-        </Modal>
-      </ScrollView>
+
+          {/* Actions Section - Only show if there are actions */}
+          {hasActions && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>{t('actions')}</Text>
+
+                {order.status === 'new' && (
+                    <Button
+                        title={t('markInProgress')}
+                        onPress={() => handleStatusUpdate('in_progress')}
+                        mode="contained"
+                        buttonColor={theme.colors.statusInProgress}
+                        style={styles.actionButton}
+                    />
+                )}
+
+                {order.status === 'in_progress' && (
+                    <Button
+                        title={t('markCompleted')}
+                        onPress={() => handleStatusUpdate('completed')}
+                        mode="contained"
+                        buttonColor="#8B5CF6"
+                        style={styles.actionButton}
+                    />
+                )}
+
+                {order.status === 'completed' && (
+                    <Button
+                        title={t('markDelivered')}
+                        onPress={() => handleStatusUpdate('delivered')}
+                        mode="contained"
+                        buttonColor={theme.colors.statusDelivered}
+                        style={styles.actionButton}
+                    />
+                )}
+
+                {pendingAmount > 0 && (
+                    <Button
+                        title={`${t('recordPayment')} (₹${pendingAmount.toFixed(2)})`}
+                        onPress={openPaymentModal}
+                        mode="contained"
+                        buttonColor={theme.colors.success}
+                        icon="currency-inr"
+                        style={styles.actionButton}
+                    />
+                )}
+              </View>
+          )}
+
+          <View style={{height: theme.spacing.xl}} />
+        </ScrollView>
+
+        {/* Payment Modal */}
+        <Portal>
+          <Modal
+              visible={paymentModalVisible}
+              onDismiss={() => setPaymentModalVisible(false)}
+              contentContainerStyle={styles.modalContent}
+          >
+            <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+              <View>
+                <Text style={styles.modalTitle}>{t('recordPayment')}</Text>
+
+                <Input
+                    label={t('amount')}
+                    value={paymentAmount}
+                    onChangeText={setPaymentAmount}
+                    keyboardType="numeric"
+                    placeholder={`Max: ₹${pendingAmount.toFixed(2)}`}
+                    required
+                />
+
+                <Input
+                    label={t('note')}
+                    value={paymentNote}
+                    onChangeText={setPaymentNote}
+                    multiline
+                    placeholder={t('optionalNote')}
+                />
+
+                <View style={styles.modalActions}>
+                  <Button
+                      title={t('cancel')}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setPaymentModalVisible(false);
+                      }}
+                      mode="outlined"
+                      style={{flex: 1, marginRight: theme.spacing.sm}}
+                  />
+                  <Button
+                      title={t('save')}
+                      onPress={handlePayment}
+                      mode="contained"
+                      style={{flex: 1}}
+                  />
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </Modal>
+        </Portal>
+      </SafeAreaView>
   );
 }
 
@@ -252,9 +334,40 @@ const getStatusColor = (status) => {
 };
 
 const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: theme.colors.background},
-  loading: {flex: 1, justifyContent: 'center', alignItems: 'center'},
+  container: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: theme.colors.surface,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  headerTitle: {
+    fontSize: theme.fontSize.xl,
+    fontWeight: theme.fontWeight.bold,
+    color: theme.colors.text,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  loading: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: theme.colors.background,
+  },
+  loadingText: {
+    marginTop: theme.spacing.md,
+    fontSize: theme.fontSize.md,
+    color: theme.colors.textSecondary,
+  },
+  customerSection: {
     backgroundColor: theme.colors.surface,
     padding: theme.spacing.lg,
     alignItems: 'center',
@@ -264,6 +377,7 @@ const styles = StyleSheet.create({
   customerName: {
     fontSize: theme.fontSize.xxl,
     fontWeight: theme.fontWeight.bold,
+    color: theme.colors.text,
     marginBottom: theme.spacing.xs,
   },
   mobile: {
@@ -271,12 +385,13 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     marginBottom: theme.spacing.md,
   },
-  statusBadge: {
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: theme.borderRadius.full,
+  statusChip: {
+    marginTop: theme.spacing.sm,
   },
-  statusText: {color: '#FFF', fontWeight: theme.fontWeight.bold},
+  statusText: {
+    color: '#FFF',
+    fontWeight: theme.fontWeight.bold,
+  },
   section: {
     padding: theme.spacing.lg,
     borderBottomWidth: 1,
@@ -285,6 +400,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: theme.fontSize.lg,
     fontWeight: theme.fontWeight.bold,
+    color: theme.colors.text,
     marginBottom: theme.spacing.md,
   },
   itemCard: {
@@ -293,16 +409,22 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.md,
     marginBottom: theme.spacing.sm,
   },
+  itemHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: theme.spacing.xs,
+  },
   itemName: {
     fontSize: theme.fontSize.md,
     fontWeight: theme.fontWeight.semibold,
-    marginBottom: theme.spacing.xs,
+    color: theme.colors.text,
+    flex: 1,
   },
   itemPrice: {
     fontSize: theme.fontSize.lg,
     color: theme.colors.primary,
     fontWeight: theme.fontWeight.bold,
-    marginBottom: theme.spacing.sm,
   },
   measurements: {
     marginTop: theme.spacing.sm,
@@ -313,19 +435,31 @@ const styles = StyleSheet.create({
   measurementsTitle: {
     fontSize: theme.fontSize.sm,
     fontWeight: theme.fontWeight.semibold,
+    color: theme.colors.text,
     marginBottom: theme.spacing.xs,
   },
   measurementText: {
     fontSize: theme.fontSize.sm,
     color: theme.colors.textSecondary,
+    marginLeft: theme.spacing.sm,
   },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
-  label: {fontSize: theme.fontSize.md, color: theme.colors.textSecondary},
-  value: {fontSize: theme.fontSize.md, fontWeight: theme.fontWeight.semibold},
+  divider: {
+    marginVertical: theme.spacing.md,
+  },
+  label: {
+    fontSize: theme.fontSize.md,
+    color: theme.colors.textSecondary,
+  },
+  value: {
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fontWeight.semibold,
+    color: theme.colors.text,
+  },
   valuePrice: {
     fontSize: theme.fontSize.md,
     fontWeight: theme.fontWeight.bold,
@@ -341,26 +475,23 @@ const styles = StyleSheet.create({
     fontWeight: theme.fontWeight.bold,
     color: theme.colors.error,
   },
-  actionButton: {marginBottom: theme.spacing.sm},
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    padding: theme.spacing.lg,
+  actionButton: {
+    marginBottom: theme.spacing.sm,
   },
   modalContent: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
+    margin: theme.spacing.lg,
     padding: theme.spacing.lg,
+    borderRadius: theme.borderRadius.lg,
   },
   modalTitle: {
     fontSize: theme.fontSize.xl,
     fontWeight: theme.fontWeight.bold,
-    marginBottom: theme.spacing.lg,
+    color: theme.colors.text,
+    marginBottom: theme.spacing.md,
   },
   modalActions: {
     flexDirection: 'row',
-    gap: theme.spacing.md,
-    marginTop: theme.spacing.lg,
+    marginTop: theme.spacing.md,
   },
 });

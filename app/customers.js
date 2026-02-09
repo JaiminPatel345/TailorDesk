@@ -250,6 +250,7 @@ export default function CustomersScreen() {
                   title={t('recordPayment')}
                   onPress={() => openPaymentModal(item)}
                   mode="contained"
+                  buttonColor={theme.colors.success}
                   icon="currency-inr"
                   style={styles.paymentButton}
               />
