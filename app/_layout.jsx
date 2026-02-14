@@ -10,6 +10,7 @@ import {SafeAreaProvider} from 'react-native-safe-area-context';
 import '../i18n/config';
 import theme from '../constants/theme';
 import {Ionicons} from '@expo/vector-icons';
+import ErrorBoundary from '../components/ErrorBoundary';
 
 const HomeIcon = ({color, size}) => <Ionicons name="home-outline" size={size} color={color} />;
 const CustomersIcon = ({color, size}) => <Ionicons name="people-outline" size={size} color={color} />;
@@ -127,13 +128,15 @@ function RootLayout() {
 
 export default function Layout() {
   return (
-    <SafeAreaProvider>
-      <Provider store={store}>
-        <ThemeProvider>
-          <RootLayout />
-        </ThemeProvider>
-      </Provider>
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <Provider store={store}>
+          <ThemeProvider>
+            <RootLayout />
+          </ThemeProvider>
+        </Provider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 

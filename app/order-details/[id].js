@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Keyboard,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -107,6 +108,26 @@ export default function OrderDetailsScreen() {
         Alert.alert(t('error'), error.message);
       }
     }, 100);
+  };
+
+  const handleWhatsAppShare = () => {
+    if (!order) return;
+
+    const items = order.items.map(item => item.entity_name).join(', ');
+    const total = formatPrice(order.total_price);
+    const pending = formatPrice(order.total_price - (order.paid_amount || 0));
+
+    let message = `Hello ${order.customer_name}, your order for ${items} is ready. Total amount: ₹${total}.`;
+    if ((order.total_price - (order.paid_amount || 0)) > 0) {
+        message += ` Pending amount: ₹${pending}.`;
+    }
+    message += ` Please collect it.`;
+
+    const url = `whatsapp://send?phone=91${order.customer_mobile}&text=${encodeURIComponent(message)}`;
+
+    Linking.openURL(url).catch(() => {
+      Alert.alert(t('error'), t('whatsappNotInstalled'));
+    });
   };
 
   if (loading) {
@@ -251,6 +272,17 @@ export default function OrderDetailsScreen() {
                         mode="contained"
                         buttonColor={theme.colors.success}
                         icon="currency-inr"
+                        style={styles.actionButton}
+                    />
+                )}
+
+                {(order.status === 'completed' || order.status === 'delivered') && (
+                    <Button
+                        title={t('shareOnWhatsApp')}
+                        onPress={handleWhatsAppShare}
+                        mode="contained"
+                        buttonColor="#25D366"
+                        icon="whatsapp"
                         style={styles.actionButton}
                     />
                 )}
