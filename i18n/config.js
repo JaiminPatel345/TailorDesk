@@ -198,6 +198,8 @@ const resources = {
       shareOrder: 'Share Order',
       generateInvoice: 'Generate Invoice',
       shareViaWhatsApp: 'Share via WhatsApp',
+      shareOnWhatsApp: 'Share on WhatsApp',
+      whatsappNotInstalled: 'WhatsApp is not installed',
       call: 'Call',
       sendReminder: 'Send Reminder',
 
@@ -460,6 +462,8 @@ const resources = {
       shareOrder: 'ઓર્ડર શેર કરો',
       generateInvoice: 'ઇન્વોઇસ બનાવો',
       shareViaWhatsApp: 'WhatsApp દ્વારા શેર કરો',
+      shareOnWhatsApp: 'WhatsApp પર શેર કરો',
+      whatsappNotInstalled: 'WhatsApp ઇન્સ્ટોલ કરેલું નથી',
       call: 'ફોન કરો',
       sendReminder: 'રિમાઇન્ડર મોકલો',
 

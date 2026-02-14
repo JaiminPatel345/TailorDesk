@@ -17,7 +17,7 @@ import {fetchOrders} from '../store/slices/ordersSlice';
 import {Ionicons} from '@expo/vector-icons';
 import {SafeAreaView} from 'react-native-safe-area-context';
 
-import {OrderCard, Searchbar} from '../components/paper';
+import {OrderCard, Searchbar, Button} from '../components/paper';
 import theme from '../constants/theme';
 
 export default function HomeScreen() {
@@ -200,6 +200,13 @@ export default function HomeScreen() {
         />
         <Text style={styles.emptyTitle}>{t('noOrders')}</Text>
         <Text style={styles.emptyDescription}>{t('createFirstOrder')}</Text>
+        <Button
+            title={t('newOrder')}
+            onPress={() => router.push('/create-order')}
+            mode="contained"
+            icon="plus"
+            style={{marginTop: theme.spacing.md}}
+        />
       </View>
   );
 

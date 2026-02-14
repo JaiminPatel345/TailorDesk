@@ -7,6 +7,8 @@ import {
   View,
   FlatList,
   TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {useRouter} from 'expo-router';
@@ -20,9 +22,9 @@ import {
   Chip,
   IconButton,
   Divider,
-  ProgressBar,
 } from 'react-native-paper';
 import {format} from 'date-fns';
+import {Ionicons} from '@expo/vector-icons';
 import {
   customerService,
   entityService,
@@ -228,9 +230,13 @@ export default function CreateOrderScreen() {
       return;
     }
 
-    try {
-      const totalPrice = calculateTotal();
+    const totalPrice = calculateTotal();
+    if (totalPrice <= 0) {
+        Alert.alert(t('error'), t('totalAmountMustBeGreaterThanZero'));
+        return;
+    }
 
+    try {
       // Format date for database (YYYY-MM-DD)
       let dbDate = null;
       if (expectedDate && dateObject) {
@@ -240,10 +246,11 @@ export default function CreateOrderScreen() {
         dbDate = `${year}-${month}-${day}`;
       }
 
-      const orderId = await orderService.create(
+      const orderId = await orderService.createWithItems(
           selectedCustomer.id,
           totalPrice,
-          dbDate
+          dbDate,
+          orderItems
       );
 
       // Dispatch to Redux
@@ -300,15 +307,66 @@ export default function CreateOrderScreen() {
     }
   };
 
+  const StepIndicator = ({ current, total }) => {
+      const steps = [
+          { label: t('customer'), icon: 'person' },
+          { label: t('items'), icon: 'cut' },
+          { label: t('summary'), icon: 'checkmark-circle' },
+      ];
+
+      return (
+          <View style={styles.stepsContainer}>
+              {steps.map((step, index) => {
+                  const stepNum = index + 1;
+                  const isActive = stepNum === current;
+                  const isCompleted = stepNum < current;
+
+                  return (
+                      <View key={index} style={styles.stepWrapper}>
+                          <View style={[
+                              styles.stepCircle,
+                              isActive && styles.stepCircleActive,
+                              isCompleted && styles.stepCircleCompleted
+                          ]}>
+                              {isCompleted ? (
+                                  <Ionicons name="checkmark" size={16} color="white" />
+                              ) : (
+                                  <Text style={[
+                                      styles.stepNumber,
+                                      isActive && styles.stepNumberActive
+                                  ]}>{stepNum}</Text>
+                              )}
+                          </View>
+                          <Text style={[
+                              styles.stepLabel,
+                              isActive && styles.stepLabelActive,
+                              isCompleted && styles.stepLabelCompleted
+                          ]}>{step.label}</Text>
+                          {index < steps.length - 1 && (
+                              <View style={[
+                                  styles.stepLine,
+                                  isCompleted && styles.stepLineCompleted
+                              ]} />
+                          )}
+                      </View>
+                  );
+              })}
+          </View>
+      );
+  };
+
   // Render Step 1: Customer Selection
   const renderCustomerStep = () => (
       <View style={styles.stepContainer}>
-        <Text style={styles.stepTitle}>{t('selectCustomer')}</Text>
+        <Text style={styles.sectionHeader}>{t('selectCustomer')}</Text>
 
         {selectedCustomer ? (
-            <Card style={styles.selectedCard}>
+            <Card style={styles.card}>
               <Card.Content>
                 <View style={styles.selectedHeader}>
+                  <View style={styles.avatar}>
+                     <Ionicons name="person" size={24} color={theme.colors.primary} />
+                  </View>
                   <View style={{flex: 1}}>
                     <Text style={styles.selectedName}>{selectedCustomer.name}</Text>
                     <Text style={styles.selectedMobile}>{selectedCustomer.mobile}</Text>
@@ -319,12 +377,13 @@ export default function CreateOrderScreen() {
                   <IconButton
                       icon="close"
                       onPress={() => setSelectedCustomer(null)}
+                      mode="contained-tonal"
                   />
                 </View>
               </Card.Content>
             </Card>
         ) : (
-            <>
+            <View>
               <Searchbar
                   placeholder={t('searchCustomer')}
                   value={customerSearch}
@@ -343,6 +402,7 @@ export default function CreateOrderScreen() {
                                 description={item.mobile}
                                 onPress={() => selectCustomer(item)}
                                 left={(props) => <List.Icon {...props} icon="account" />}
+                                style={styles.listItem}
                             />
                         )}
                         ItemSeparatorComponent={() => <Divider />}
@@ -359,11 +419,13 @@ export default function CreateOrderScreen() {
                   icon="account-plus"
                   style={styles.createButton}
               />
-            </>
+            </View>
         )}
 
         {selectedCustomer && (
-            <>
+            <View style={styles.detailsSection}>
+              <Text style={styles.sectionHeader}>{t('orderDetails')}</Text>
+
               <TouchableOpacity onPress={() => setShowDatePicker(true)} activeOpacity={0.7}>
                 <Input
                     label={t('expectedDate')}
@@ -390,8 +452,8 @@ export default function CreateOrderScreen() {
                   />
               )}
               
-              {/* Time Selection (Optional) */}
-              <Text style={styles.sectionTitle}>{t('expectedTime')} ({t('optional')})</Text>
+              {/* Time Selection */}
+              <Text style={styles.subHeader}>{t('expectedTime')} ({t('optional')})</Text>
               
               {/* Time Mode Selector */}
               <View style={styles.timeModeContainer}>
@@ -435,6 +497,7 @@ export default function CreateOrderScreen() {
                             onPress={() => setApproxTime(slot)}
                             style={styles.timeChip}
                             mode={approxTime === slot ? 'flat' : 'outlined'}
+                            showSelectedOverlay
                         >
                           {slot.charAt(0).toUpperCase() + slot.slice(1)}
                         </Chip>
@@ -470,7 +533,7 @@ export default function CreateOrderScreen() {
                     )}
                   </>
               )}
-            </>
+            </View>
         )}
       </View>
   );
@@ -478,20 +541,36 @@ export default function CreateOrderScreen() {
   // Render Step 2: Items Selection
   const renderItemsStep = () => (
       <View style={styles.stepContainer}>
-        <Text style={styles.stepTitle}>{t('addItems')}</Text>
+        <View style={styles.itemsHeader}>
+            <Text style={styles.sectionHeader}>{t('orderItems')}</Text>
+            <Button
+                title={t('addItem')}
+                onPress={() => setShowEntityModal(true)}
+                mode="contained"
+                icon="plus"
+                compact
+                style={{marginBottom: 0}}
+            />
+        </View>
 
-        {orderItems.length > 0 && (
+        {orderItems.length > 0 ? (
             <View style={styles.itemsList}>
               {orderItems.map((item, index) => (
                   <Card key={index} style={styles.itemCard}>
                     <Card.Content>
                       <View style={styles.itemHeader}>
+                        <View style={styles.itemIcon}>
+                            <Ionicons name="cut" size={20} color={theme.colors.primary} />
+                        </View>
                         <View style={{flex: 1}}>
                           <Text style={styles.itemName}>{item.entityName}</Text>
                           <Text style={styles.itemPrice}>₹{formatPrice(item.price)}</Text>
+                          <Text style={styles.itemMeta}>
+                              {Object.keys(item.measurements).length} measurements
+                          </Text>
                         </View>
                         <IconButton
-                            icon="delete"
+                            icon="delete-outline"
                             iconColor={theme.colors.error}
                             onPress={() => removeItem(index)}
                         />
@@ -499,60 +578,79 @@ export default function CreateOrderScreen() {
                     </Card.Content>
                   </Card>
               ))}
-            </View>
-        )}
 
-        <Button
-            title={t('selectEntity')}
-            onPress={() => setShowEntityModal(true)}
-            mode="contained"
-            icon="plus"
-        />
+              <View style={styles.totalContainer}>
+                  <Text style={styles.totalLabel}>{t('totalAmount')}:</Text>
+                  <Text style={styles.totalValue}>₹{formatPrice(calculateTotal())}</Text>
+              </View>
+            </View>
+        ) : (
+             <View style={styles.emptyItems}>
+                <Ionicons name="basket-outline" size={60} color={theme.colors.textLight} />
+                <Text style={styles.emptyItemsText}>{t('noItemsAdded')}</Text>
+                <Button
+                    title={t('selectEntity')}
+                    onPress={() => setShowEntityModal(true)}
+                    mode="contained"
+                    icon="plus"
+                    style={{marginTop: theme.spacing.md}}
+                />
+             </View>
+        )}
       </View>
   );
 
   // Render Step 3: Review
   const renderReviewStep = () => (
       <View style={styles.stepContainer}>
-        <Text style={styles.stepTitle}>{t('orderSummary')}</Text>
+        <Text style={styles.sectionHeader}>{t('orderSummary')}</Text>
 
-        <Card style={styles.summaryCard}>
+        <Card style={styles.summaryCard} mode="elevated">
           <Card.Content>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{t('customer')}:</Text>
-              <Text style={styles.summaryValue}>{selectedCustomer?.name}</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{t('mobile')}:</Text>
-              <Text style={styles.summaryValue}>{selectedCustomer?.mobile}</Text>
-            </View>
-            {expectedDate && (
+            <View style={styles.summarySection}>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>{t('expectedDate')}:</Text>
-                  <Text style={styles.summaryValue}>{expectedDate}</Text>
+                    <Ionicons name="person-outline" size={16} color={theme.colors.textSecondary} style={{marginRight: 8}} />
+                    <Text style={styles.summaryLabel}>{t('customer')}</Text>
+                </View>
+                <Text style={styles.summaryValue}>{selectedCustomer?.name}</Text>
+            </View>
+
+            <View style={styles.summarySection}>
+                <View style={styles.summaryRow}>
+                    <Ionicons name="call-outline" size={16} color={theme.colors.textSecondary} style={{marginRight: 8}} />
+                    <Text style={styles.summaryLabel}>{t('mobile')}</Text>
+                </View>
+                <Text style={styles.summaryValue}>{selectedCustomer?.mobile}</Text>
+            </View>
+
+            {expectedDate && (
+                <View style={styles.summarySection}>
+                    <View style={styles.summaryRow}>
+                        <Ionicons name="calendar-outline" size={16} color={theme.colors.textSecondary} style={{marginRight: 8}} />
+                        <Text style={styles.summaryLabel}>{t('expectedDate')}</Text>
+                    </View>
+                    <Text style={styles.summaryValue}>{expectedDate}</Text>
                 </View>
             )}
-            <Divider style={{marginVertical: theme.spacing.md}} />
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{t('items')}:</Text>
-              <Text style={styles.summaryValue}>{orderItems.length}</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.totalLabel}>{t('totalAmount')}:</Text>
-              <Text style={styles.totalValue}>₹{formatPrice(calculateTotal())}</Text>
+
+            <Divider style={styles.divider} />
+
+            <Text style={styles.itemsTitle}>{t('items')} ({orderItems.length})</Text>
+            {orderItems.map((item, index) => (
+                <View key={index} style={styles.summaryItemRow}>
+                    <Text style={styles.summaryItemName}>{item.entityName}</Text>
+                    <Text style={styles.summaryItemPrice}>₹{formatPrice(item.price)}</Text>
+                </View>
+            ))}
+
+            <Divider style={styles.divider} />
+
+            <View style={[styles.summaryRow, {marginTop: theme.spacing.sm}]}>
+              <Text style={styles.totalLabelLarge}>{t('totalAmount')}</Text>
+              <Text style={styles.totalValueLarge}>₹{formatPrice(calculateTotal())}</Text>
             </View>
           </Card.Content>
         </Card>
-
-        <Text style={styles.itemsTitle}>{t('items')}:</Text>
-        {orderItems.map((item, index) => (
-            <Card key={index} style={styles.itemCard}>
-              <Card.Content>
-                <Text style={styles.itemName}>{item.entityName}</Text>
-                <Text style={styles.itemPrice}>₹{formatPrice(item.price)}</Text>
-              </Card.Content>
-            </Card>
-        ))}
       </View>
   );
 
@@ -565,40 +663,23 @@ export default function CreateOrderScreen() {
           <View style={{width: 40}} />
         </View>
 
-        {/* Progress Indicator */}
-        <View style={styles.progressContainer}>
-          <ProgressBar progress={currentStep / 3} color={theme.colors.primary} />
-          <View style={styles.stepsIndicator}>
-            <Chip
-                mode={currentStep === 1 ? 'flat' : 'outlined'}
-                selected={currentStep === 1}
-                compact
-            >
-              1. {t('customer')}
-            </Chip>
-            <Chip
-                mode={currentStep === 2 ? 'flat' : 'outlined'}
-                selected={currentStep === 2}
-                compact
-            >
-              2. {t('items')}
-            </Chip>
-            <Chip
-                mode={currentStep === 3 ? 'flat' : 'outlined'}
-                selected={currentStep === 3}
-                compact
-            >
-              3. {t('orderSummary')}
-            </Chip>
-          </View>
-        </View>
+        <StepIndicator current={currentStep} total={3} />
 
         {/* Content */}
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {currentStep === 1 && renderCustomerStep()}
-          {currentStep === 2 && renderItemsStep()}
-          {currentStep === 3 && renderReviewStep()}
-        </ScrollView>
+        <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={{flex: 1}}
+        >
+            <ScrollView
+                style={styles.content}
+                contentContainerStyle={{paddingBottom: theme.spacing.xl * 2}}
+                showsVerticalScrollIndicator={false}
+            >
+              {currentStep === 1 && renderCustomerStep()}
+              {currentStep === 2 && renderItemsStep()}
+              {currentStep === 3 && renderReviewStep()}
+            </ScrollView>
+        </KeyboardAvoidingView>
 
         {/* Footer Actions */}
         <View style={styles.footer}>
@@ -609,7 +690,7 @@ export default function CreateOrderScreen() {
               style={{flex: 1, marginRight: theme.spacing.sm}}
           />
           <Button
-              title={currentStep === 3 ? t('create') : t('next')}
+              title={currentStep === 3 ? t('createOrder') : t('next')}
               onPress={currentStep === 3 ? handleCreateOrder : handleNext}
               mode="contained"
               style={{flex: 1}}
@@ -683,7 +764,7 @@ export default function CreateOrderScreen() {
                         title={item.name}
                         description={item.default_price ? `₹${item.default_price}` : ''}
                         onPress={() => selectEntityForItem(item)}
-                        left={(props) => <List.Icon {...props} icon="apps" />}
+                        left={(props) => <List.Icon {...props} icon="cut" />}
                     />
                 )}
                 ItemSeparatorComponent={() => <Divider />}
@@ -768,18 +849,71 @@ const styles = StyleSheet.create({
     fontWeight: theme.fontWeight.bold,
     color: theme.colors.text,
   },
-  progressContainer: {
+  stepsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: theme.spacing.xl,
+    paddingVertical: theme.spacing.lg,
     backgroundColor: theme.colors.surface,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
-  stepsIndicator: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: theme.spacing.md,
-    gap: theme.spacing.sm,
+  stepWrapper: {
+    alignItems: 'center',
+    position: 'relative',
+    flex: 1,
+  },
+  stepCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: theme.colors.surfaceLight,
+    borderWidth: 2,
+    borderColor: theme.colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 4,
+    zIndex: 2,
+  },
+  stepCircleActive: {
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.surface,
+  },
+  stepCircleCompleted: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  stepNumber: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: theme.colors.textSecondary,
+  },
+  stepNumberActive: {
+    color: theme.colors.primary,
+  },
+  stepLabel: {
+    fontSize: 10,
+    color: theme.colors.textSecondary,
+    fontWeight: '600',
+  },
+  stepLabelActive: {
+    color: theme.colors.primary,
+    fontWeight: 'bold',
+  },
+  stepLabelCompleted: {
+    color: theme.colors.primary,
+  },
+  stepLine: {
+    position: 'absolute',
+    top: 15,
+    left: '50%',
+    width: '100%',
+    height: 2,
+    backgroundColor: theme.colors.border,
+    zIndex: 1,
+  },
+  stepLineCompleted: {
+    backgroundColor: theme.colors.primary,
   },
   content: {
     flex: 1,
@@ -788,73 +922,151 @@ const styles = StyleSheet.create({
   stepContainer: {
     flex: 1,
   },
-  stepTitle: {
+  sectionHeader: {
     fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.bold,
+    fontWeight: 'bold',
     color: theme.colors.text,
     marginBottom: theme.spacing.md,
   },
-  searchbar: {
-    marginBottom: theme.spacing.md,
+  subHeader: {
+    fontSize: theme.fontSize.md,
+    fontWeight: '600',
+    color: theme.colors.text,
+    marginTop: theme.spacing.lg,
+    marginBottom: theme.spacing.sm,
   },
-  resultsCard: {
-    marginBottom: theme.spacing.md,
-    maxHeight: 300,
-  },
-  createButton: {
-    marginTop: theme.spacing.sm,
-  },
-  selectedCard: {
-    marginBottom: theme.spacing.md,
+  card: {
+    marginBottom: theme.spacing.lg,
+    backgroundColor: theme.colors.surface,
   },
   selectedHeader: {
     flexDirection: 'row',
     alignItems: 'center',
   },
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: theme.colors.surfaceLight,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: theme.spacing.md,
+  },
   selectedName: {
     fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.bold,
+    fontWeight: 'bold',
     color: theme.colors.text,
   },
   selectedMobile: {
     fontSize: theme.fontSize.md,
     color: theme.colors.textSecondary,
-    marginTop: theme.spacing.xs,
   },
   selectedAddress: {
     fontSize: theme.fontSize.sm,
     color: theme.colors.textLight,
-    marginTop: theme.spacing.xs,
+    marginTop: 2,
+  },
+  searchbar: {
+    marginBottom: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+  },
+  resultsCard: {
+    marginBottom: theme.spacing.md,
+    maxHeight: 300,
+  },
+  listItem: {
+      paddingVertical: 4,
+  },
+  detailsSection: {
+      marginTop: theme.spacing.md,
+  },
+  createButton: {
+    marginTop: theme.spacing.sm,
+  },
+  itemsHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: theme.spacing.md,
   },
   itemsList: {
     marginBottom: theme.spacing.md,
   },
   itemCard: {
     marginBottom: theme.spacing.sm,
+    backgroundColor: theme.colors.surface,
   },
   itemHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  itemIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 8,
+      backgroundColor: theme.colors.surfaceLight,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: theme.spacing.md,
   },
   itemName: {
     fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
+    fontWeight: 'bold',
     color: theme.colors.text,
   },
   itemPrice: {
     fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.bold,
+    fontWeight: 'bold',
     color: theme.colors.primary,
-    marginTop: theme.spacing.xs,
+  },
+  itemMeta: {
+      fontSize: 12,
+      color: theme.colors.textLight,
+      marginTop: 2,
+  },
+  emptyItems: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: theme.spacing.xl,
+      minHeight: 300,
+  },
+  emptyItemsText: {
+      fontSize: theme.fontSize.md,
+      color: theme.colors.textSecondary,
+      marginTop: theme.spacing.md,
+  },
+  totalContainer: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginTop: theme.spacing.md,
+      padding: theme.spacing.md,
+      backgroundColor: theme.colors.primaryLight + '20', // Low opacity
+      borderRadius: theme.borderRadius.md,
+  },
+  totalLabel: {
+      fontSize: theme.fontSize.lg,
+      fontWeight: '600',
+      color: theme.colors.text,
+  },
+  totalValue: {
+      fontSize: theme.fontSize.xl,
+      fontWeight: 'bold',
+      color: theme.colors.primary,
   },
   summaryCard: {
     marginBottom: theme.spacing.lg,
   },
+  summarySection: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: theme.spacing.sm,
+  },
   summaryRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing.sm,
+    alignItems: 'center',
   },
   summaryLabel: {
     fontSize: theme.fontSize.md,
@@ -862,24 +1074,43 @@ const styles = StyleSheet.create({
   },
   summaryValue: {
     fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
+    fontWeight: '600',
     color: theme.colors.text,
   },
-  totalLabel: {
-    fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.text,
-  },
-  totalValue: {
-    fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.primary,
+  divider: {
+    marginVertical: theme.spacing.md,
+    backgroundColor: theme.colors.border,
   },
   itemsTitle: {
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
+      fontSize: 12,
+      fontWeight: 'bold',
+      color: theme.colors.textLight,
+      textTransform: 'uppercase',
+      marginBottom: theme.spacing.sm,
+  },
+  summaryItemRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 4,
+  },
+  summaryItemName: {
+      fontSize: theme.fontSize.md,
+      color: theme.colors.text,
+  },
+  summaryItemPrice: {
+      fontSize: theme.fontSize.md,
+      fontWeight: '600',
+      color: theme.colors.text,
+  },
+  totalLabelLarge: {
+    fontSize: theme.fontSize.xl,
+    fontWeight: 'bold',
     color: theme.colors.text,
-    marginBottom: theme.spacing.sm,
+  },
+  totalValueLarge: {
+    fontSize: theme.fontSize.xxl,
+    fontWeight: 'bold',
+    color: theme.colors.primary,
   },
   footer: {
     flexDirection: 'row',
@@ -912,9 +1143,6 @@ const styles = StyleSheet.create({
   modalActions: {
     flexDirection: 'row',
     marginTop: theme.spacing.md,
-  },
-  searchbar: {
-    marginBottom: theme.spacing.md,
   },
   timeModeContainer: {
     flexDirection: 'row',
@@ -952,12 +1180,5 @@ const styles = StyleSheet.create({
   },
   timeChip: {
     marginRight: 0,
-  },
-  sectionTitle: {
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
-    color: theme.colors.text,
-    marginTop: theme.spacing.md,
-    marginBottom: theme.spacing.sm,
   },
 });

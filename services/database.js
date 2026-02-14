@@ -271,6 +271,25 @@ export const orderService = {
     return result.lastInsertRowId;
   },
 
+  async createWithItems(customerId, totalPrice, expectedDate, items) {
+    const db = getDatabase();
+    return await db.withTransactionAsync(async () => {
+      const result = await db.runAsync(
+          'INSERT INTO orders (customer_id, total_price, expected_date, status) VALUES (?, ?, ?, ?)',
+          [customerId, totalPrice, expectedDate, 'new']
+      );
+      const orderId = result.lastInsertRowId;
+
+      for (const item of items) {
+        await db.runAsync(
+            'INSERT INTO order_items (order_id, entity_id, entity_name, price, measurements) VALUES (?, ?, ?, ?, ?)',
+            [orderId, item.entityId, item.entityName, item.price, JSON.stringify(item.measurements)]
+        );
+      }
+      return orderId;
+    });
+  },
+
   async addItem(orderId, entityId, entityName, price, measurements) {
     const db = getDatabase();
     await db.runAsync(
@@ -422,34 +441,36 @@ export const paymentService = {
   async addPayment(customerId, amount, note = null, orderId = null, date = null) {
     const db = getDatabase();
 
-    // Insert payment
-    let result;
-    if (date) {
-      result = await db.runAsync(
-          'INSERT INTO payments (customer_id, order_id, amount, note, payment_type, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-          [customerId, orderId, amount, note, 'received', date]
-      );
-    } else {
-      result = await db.runAsync(
-          'INSERT INTO payments (customer_id, order_id, amount, note, payment_type) VALUES (?, ?, ?, ?, ?)',
-          [customerId, orderId, amount, note, 'received']
-      );
-    }
+    return await db.withTransactionAsync(async () => {
+      // Insert payment
+      let result;
+      if (date) {
+        result = await db.runAsync(
+            'INSERT INTO payments (customer_id, order_id, amount, note, payment_type, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [customerId, orderId, amount, note, 'received', date]
+        );
+      } else {
+        result = await db.runAsync(
+            'INSERT INTO payments (customer_id, order_id, amount, note, payment_type) VALUES (?, ?, ?, ?, ?)',
+            [customerId, orderId, amount, note, 'received']
+        );
+      }
 
-    const paymentId = result.lastInsertRowId;
+      const paymentId = result.lastInsertRowId;
 
-    // If payment is from order page, link it directly
-    if (orderId) {
-      await db.runAsync(
-          'INSERT INTO order_payments (order_id, payment_id, amount) VALUES (?, ?, ?)',
-          [orderId, paymentId, amount]
-      );
-    } else {
-      // Distribute payment across pending orders (FIFO)
-      await this.distributePayment(customerId, paymentId, amount);
-    }
+      // If payment is from order page, link it directly
+      if (orderId) {
+        await db.runAsync(
+            'INSERT INTO order_payments (order_id, payment_id, amount) VALUES (?, ?, ?)',
+            [orderId, paymentId, amount]
+        );
+      } else {
+        // Distribute payment across pending orders (FIFO)
+        await this.distributePayment(customerId, paymentId, amount);
+      }
 
-    return paymentId;
+      return paymentId;
+    });
   },
 
   async distributePayment(customerId, paymentId, amount) {

@@ -1,8 +1,9 @@
 import React from 'react';
-import { Card as PaperCard, Chip } from 'react-native-paper';
-import { StyleSheet, View, Text } from 'react-native';
+import { Card as PaperCard, Chip, Text, Divider, IconButton } from 'react-native-paper';
+import { StyleSheet, View, TouchableOpacity } from 'react-native';
 import { format } from 'date-fns';
 import { useTranslation } from 'react-i18next';
+import { Ionicons } from '@expo/vector-icons';
 import theme from '../../constants/theme';
 
 export default function OrderCard({ order, onPress }) {
@@ -42,66 +43,79 @@ export default function OrderCard({ order, onPress }) {
     if (!order.expected_date) return false;
     const expectedDate = new Date(order.expected_date);
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
     return expectedDate < today && order.status !== 'delivered' && order.status !== 'completed';
+  };
+
+  const formatCurrency = (amount) => {
+    const value = typeof amount === 'number' && !isNaN(amount)
+      ? amount
+      : parseFloat(amount) || 0;
+    return value.toFixed(2);
   };
 
   return (
     <PaperCard style={styles.card} onPress={onPress} mode="elevated">
-      <PaperCard.Content>
+      <View style={styles.cardInner}>
+        {/* Header: Customer Name & Status */}
         <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.customerName}>{order.customer_name}</Text>
-            <Text style={styles.mobile}>{order.customer_mobile}</Text>
+          <View style={styles.customerInfo}>
+             <View style={styles.avatarContainer}>
+                <Ionicons name="person" size={20} color={theme.colors.primary} />
+             </View>
+             <View>
+                <Text style={styles.customerName} numberOfLines={1}>{order.customer_name}</Text>
+                <Text style={styles.mobile}>{order.customer_mobile}</Text>
+             </View>
           </View>
           <Chip
             mode="flat"
             style={[styles.statusChip, { backgroundColor: getStatusColor(order.status) + '20' }]}
-            textStyle={{ color: getStatusColor(order.status), fontWeight: '600' }}
+            textStyle={{ color: getStatusColor(order.status), fontWeight: '700', fontSize: 11 }}
+            compact
           >
-            {getStatusLabel(order.status)}
+            {getStatusLabel(order.status).toUpperCase()}
           </Chip>
         </View>
 
-        {order.expected_date && (
-          <View style={styles.dateRow}>
-            <Text style={styles.dateLabel}>{t('expectedDate')}: </Text>
-            <Text style={[styles.dateValue, isOverdue() && styles.overdueText]}>
-              {formatDate(order.expected_date)}
-            </Text>
-            {isOverdue() && (
-              <Chip
-                mode="flat"
-                compact
-                style={styles.overdueChip}
-                textStyle={styles.overdueChipText}
-              >
-                {t('overdue')}
-              </Chip>
-            )}
-          </View>
-        )}
+        <Divider style={styles.divider} />
 
+        {/* Date Section */}
+        <View style={styles.row}>
+            <View style={styles.infoItem}>
+                <Ionicons name="calendar-outline" size={16} color={theme.colors.textSecondary} style={{marginRight: 4}} />
+                <Text style={styles.label}>{t('expectedDate')}: </Text>
+                <Text style={[styles.value, isOverdue() && styles.overdueText]}>
+                  {order.expected_date ? formatDate(order.expected_date) : '-'}
+                </Text>
+            </View>
+
+            {isOverdue() && (
+              <View style={styles.overdueBadge}>
+                <Ionicons name="alert-circle" size={14} color={theme.colors.error} />
+                <Text style={styles.overdueTextBadge}>{t('overdue')}</Text>
+              </View>
+            )}
+        </View>
+
+        {/* Price Section */}
         <View style={styles.footer}>
-          <View style={styles.priceSection}>
-            <Text style={styles.totalLabel}>{t('totalAmount')}: </Text>
-            <Text style={styles.totalAmount}>
-              ₹{(typeof order.total_price === 'number' && !isNaN(order.total_price)) 
-                  ? order.total_price.toFixed(2) 
-                  : (parseFloat(order.total_price) || 0).toFixed(2)}
+          <View style={styles.priceColumn}>
+            <Text style={styles.priceLabel}>{t('totalAmount')}</Text>
+            <Text style={styles.priceValue}>₹{formatCurrency(order.total_price)}</Text>
+          </View>
+
+          <View style={[styles.priceColumn, { alignItems: 'flex-end' }]}>
+            <Text style={styles.priceLabel}>{t('pendingAmount')}</Text>
+             <Text style={[
+                styles.priceValue,
+                order.pending_amount > 0 ? { color: theme.colors.error } : { color: theme.colors.success }
+             ]}>
+              ₹{formatCurrency(order.pending_amount)}
             </Text>
           </View>
-          {order.pending_amount > 0 && (
-            <View style={styles.pendingSection}>
-              <Text style={styles.pendingLabel}>{t('pendingAmount')}: </Text>
-              <Text style={styles.pendingAmount}>
-                ₹{(typeof order.pending_amount === 'number' && !isNaN(order.pending_amount)) 
-                    ? order.pending_amount.toFixed(2) 
-                    : (parseFloat(order.pending_amount) || 0).toFixed(2)}
-              </Text>
-            </View>
-          )}
         </View>
-      </PaperCard.Content>
+      </View>
     </PaperCard>
   );
 }
@@ -111,86 +125,111 @@ const styles = StyleSheet.create({
     marginHorizontal: theme.spacing.md,
     marginVertical: theme.spacing.sm,
     borderRadius: theme.borderRadius.lg,
+    backgroundColor: theme.colors.surface,
+    elevation: 3,
+  },
+  cardInner: {
+    padding: theme.spacing.md,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: theme.spacing.md,
+    alignItems: 'center',
+    marginBottom: theme.spacing.sm,
   },
-  headerLeft: {
+  customerInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
     flex: 1,
+    marginRight: theme.spacing.sm,
+  },
+  avatarContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.colors.surfaceLight,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: theme.spacing.sm,
   },
   customerName: {
     fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.bold,
+    fontWeight: 'bold',
     color: theme.colors.text,
-    marginBottom: theme.spacing.xs,
   },
   mobile: {
     fontSize: theme.fontSize.sm,
     color: theme.colors.textSecondary,
   },
   statusChip: {
-    marginLeft: theme.spacing.sm,
+    height: 28,
+    alignItems: 'center',
   },
-  dateRow: {
+  divider: {
+    marginVertical: theme.spacing.sm,
+    backgroundColor: theme.colors.border,
+  },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: theme.spacing.md,
+    justifyContent: 'space-between',
+    marginBottom: theme.spacing.sm,
   },
-  dateLabel: {
+  infoItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  label: {
     fontSize: theme.fontSize.sm,
     color: theme.colors.textSecondary,
   },
-  dateValue: {
+  value: {
     fontSize: theme.fontSize.sm,
-    fontWeight: theme.fontWeight.semibold,
+    fontWeight: '600',
     color: theme.colors.text,
   },
   overdueText: {
     color: theme.colors.error,
+    fontWeight: 'bold',
   },
-  overdueChip: {
-    marginLeft: theme.spacing.sm,
+  overdueBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: theme.colors.errorLight,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
   },
-  overdueChipText: {
+  overdueTextBadge: {
+    fontSize: 12,
     color: theme.colors.error,
-    fontSize: theme.fontSize.xs,
-    fontWeight: theme.fontWeight.bold,
+    fontWeight: 'bold',
+    marginLeft: 4,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    paddingTop: theme.spacing.md,
+    backgroundColor: theme.colors.surfaceLight,
+    marginHorizontal: -theme.spacing.md,
+    marginBottom: -theme.spacing.md,
+    padding: theme.spacing.md,
+    borderBottomLeftRadius: theme.borderRadius.lg,
+    borderBottomRightRadius: theme.borderRadius.lg,
+    marginTop: theme.spacing.xs,
   },
-  priceSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  priceColumn: {
+    flex: 1,
   },
-  totalLabel: {
-    fontSize: theme.fontSize.sm,
+  priceLabel: {
+    fontSize: 11,
     color: theme.colors.textSecondary,
+    marginBottom: 2,
+    textTransform: 'uppercase',
+    fontWeight: '600',
   },
-  totalAmount: {
-    fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.primary,
-  },
-  pendingSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  pendingLabel: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
-  },
-  pendingAmount: {
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.error,
+  priceValue: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: theme.colors.text,
   },
 });
